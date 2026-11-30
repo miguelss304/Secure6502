@@ -15,6 +15,8 @@ endif()
 # 1. Librería estática del núcleo (0 dependencias gráficas)
 add_library(secure6502_core STATIC
     src/core/CPU.cpp
+    src/core/AddressingModes.cpp
+    src/core/Instructions_LoadStore.cpp
     src/memory/MemorySystem.cpp
 )
 
