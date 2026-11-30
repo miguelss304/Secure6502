@@ -57,8 +57,16 @@ private:
     uint8_t CLC(); uint8_t SEC(); uint8_t CLI(); uint8_t SEI();
     uint8_t CLV(); uint8_t CLD(); uint8_t SED();
 
-    // Base / pendientes de Paso 3 y 4
-    uint8_t ADC(); uint8_t BRK(); uint8_t NOP(); uint8_t XXX();
+    // Paso 3: ALU (Aritmética, lógica, comparaciones, inc/dec, desplazamientos)
+    uint8_t ADC(); uint8_t SBC();
+    uint8_t AND(); uint8_t ORA(); uint8_t EOR(); uint8_t BIT();
+    uint8_t CMP(); uint8_t CPX(); uint8_t CPY();
+    uint8_t INC(); uint8_t DEC();
+    uint8_t INX(); uint8_t INY(); uint8_t DEX(); uint8_t DEY();
+    uint8_t ASL(); uint8_t LSR(); uint8_t ROL(); uint8_t ROR();
+
+    // Pendientes de Paso 4 (Saltos e interrupciones)
+    uint8_t BRK(); uint8_t NOP(); uint8_t XXX();
 };
 
 } // namespace secure6502

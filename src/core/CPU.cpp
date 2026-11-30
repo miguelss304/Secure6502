@@ -82,7 +82,7 @@ void CPU::initLookupTable() {
     lookup_[0xD8] = {"CLD", &CPU::CLD, &CPU::IMP, 2, AddrMode::IMP};
     lookup_[0xF8] = {"SED", &CPU::SED, &CPU::IMP, 2, AddrMode::IMP};
 
-    // ADC (temporal hasta Paso 3)
+    // ADC y SBC
     lookup_[0x69] = {"ADC", &CPU::ADC, &CPU::IMM, 2, AddrMode::IMM};
     lookup_[0x65] = {"ADC", &CPU::ADC, &CPU::ZP0, 3, AddrMode::ZP0};
     lookup_[0x75] = {"ADC", &CPU::ADC, &CPU::ZPX, 4, AddrMode::ZPX};
@@ -91,6 +91,105 @@ void CPU::initLookupTable() {
     lookup_[0x79] = {"ADC", &CPU::ADC, &CPU::ABY, 4, AddrMode::ABY};
     lookup_[0x61] = {"ADC", &CPU::ADC, &CPU::IZX, 6, AddrMode::IZX};
     lookup_[0x71] = {"ADC", &CPU::ADC, &CPU::IZY, 5, AddrMode::IZY};
+
+    lookup_[0xE9] = {"SBC", &CPU::SBC, &CPU::IMM, 2, AddrMode::IMM};
+    lookup_[0xE5] = {"SBC", &CPU::SBC, &CPU::ZP0, 3, AddrMode::ZP0};
+    lookup_[0xF5] = {"SBC", &CPU::SBC, &CPU::ZPX, 4, AddrMode::ZPX};
+    lookup_[0xED] = {"SBC", &CPU::SBC, &CPU::ABS, 4, AddrMode::ABS};
+    lookup_[0xFD] = {"SBC", &CPU::SBC, &CPU::ABX, 4, AddrMode::ABX};
+    lookup_[0xF9] = {"SBC", &CPU::SBC, &CPU::ABY, 4, AddrMode::ABY};
+    lookup_[0xE1] = {"SBC", &CPU::SBC, &CPU::IZX, 6, AddrMode::IZX};
+    lookup_[0xF1] = {"SBC", &CPU::SBC, &CPU::IZY, 5, AddrMode::IZY};
+
+    // AND, ORA, EOR, BIT
+    lookup_[0x29] = {"AND", &CPU::AND, &CPU::IMM, 2, AddrMode::IMM};
+    lookup_[0x25] = {"AND", &CPU::AND, &CPU::ZP0, 3, AddrMode::ZP0};
+    lookup_[0x35] = {"AND", &CPU::AND, &CPU::ZPX, 4, AddrMode::ZPX};
+    lookup_[0x2D] = {"AND", &CPU::AND, &CPU::ABS, 4, AddrMode::ABS};
+    lookup_[0x3D] = {"AND", &CPU::AND, &CPU::ABX, 4, AddrMode::ABX};
+    lookup_[0x39] = {"AND", &CPU::AND, &CPU::ABY, 4, AddrMode::ABY};
+    lookup_[0x21] = {"AND", &CPU::AND, &CPU::IZX, 6, AddrMode::IZX};
+    lookup_[0x31] = {"AND", &CPU::AND, &CPU::IZY, 5, AddrMode::IZY};
+
+    lookup_[0x09] = {"ORA", &CPU::ORA, &CPU::IMM, 2, AddrMode::IMM};
+    lookup_[0x05] = {"ORA", &CPU::ORA, &CPU::ZP0, 3, AddrMode::ZP0};
+    lookup_[0x15] = {"ORA", &CPU::ORA, &CPU::ZPX, 4, AddrMode::ZPX};
+    lookup_[0x0D] = {"ORA", &CPU::ORA, &CPU::ABS, 4, AddrMode::ABS};
+    lookup_[0x1D] = {"ORA", &CPU::ORA, &CPU::ABX, 4, AddrMode::ABX};
+    lookup_[0x19] = {"ORA", &CPU::ORA, &CPU::ABY, 4, AddrMode::ABY};
+    lookup_[0x01] = {"ORA", &CPU::ORA, &CPU::IZX, 6, AddrMode::IZX};
+    lookup_[0x11] = {"ORA", &CPU::ORA, &CPU::IZY, 5, AddrMode::IZY};
+
+    lookup_[0x49] = {"EOR", &CPU::EOR, &CPU::IMM, 2, AddrMode::IMM};
+    lookup_[0x45] = {"EOR", &CPU::EOR, &CPU::ZP0, 3, AddrMode::ZP0};
+    lookup_[0x55] = {"EOR", &CPU::EOR, &CPU::ZPX, 4, AddrMode::ZPX};
+    lookup_[0x4D] = {"EOR", &CPU::EOR, &CPU::ABS, 4, AddrMode::ABS};
+    lookup_[0x5D] = {"EOR", &CPU::EOR, &CPU::ABX, 4, AddrMode::ABX};
+    lookup_[0x59] = {"EOR", &CPU::EOR, &CPU::ABY, 4, AddrMode::ABY};
+    lookup_[0x41] = {"EOR", &CPU::EOR, &CPU::IZX, 6, AddrMode::IZX};
+    lookup_[0x51] = {"EOR", &CPU::EOR, &CPU::IZY, 5, AddrMode::IZY};
+
+    lookup_[0x24] = {"BIT", &CPU::BIT, &CPU::ZP0, 3, AddrMode::ZP0};
+    lookup_[0x2C] = {"BIT", &CPU::BIT, &CPU::ABS, 4, AddrMode::ABS};
+
+    // CMP, CPX, CPY
+    lookup_[0xC9] = {"CMP", &CPU::CMP, &CPU::IMM, 2, AddrMode::IMM};
+    lookup_[0xC5] = {"CMP", &CPU::CMP, &CPU::ZP0, 3, AddrMode::ZP0};
+    lookup_[0xD5] = {"CMP", &CPU::CMP, &CPU::ZPX, 4, AddrMode::ZPX};
+    lookup_[0xCD] = {"CMP", &CPU::CMP, &CPU::ABS, 4, AddrMode::ABS};
+    lookup_[0xDD] = {"CMP", &CPU::CMP, &CPU::ABX, 4, AddrMode::ABX};
+    lookup_[0xD9] = {"CMP", &CPU::CMP, &CPU::ABY, 4, AddrMode::ABY};
+    lookup_[0xC1] = {"CMP", &CPU::CMP, &CPU::IZX, 6, AddrMode::IZX};
+    lookup_[0xD1] = {"CMP", &CPU::CMP, &CPU::IZY, 5, AddrMode::IZY};
+
+    lookup_[0xE0] = {"CPX", &CPU::CPX, &CPU::IMM, 2, AddrMode::IMM};
+    lookup_[0xE4] = {"CPX", &CPU::CPX, &CPU::ZP0, 3, AddrMode::ZP0};
+    lookup_[0xEC] = {"CPX", &CPU::CPX, &CPU::ABS, 4, AddrMode::ABS};
+
+    lookup_[0xC0] = {"CPY", &CPU::CPY, &CPU::IMM, 2, AddrMode::IMM};
+    lookup_[0xC4] = {"CPY", &CPU::CPY, &CPU::ZP0, 3, AddrMode::ZP0};
+    lookup_[0xCC] = {"CPY", &CPU::CPY, &CPU::ABS, 4, AddrMode::ABS};
+
+    // INC, DEC, INX, INY, DEX, DEY
+    lookup_[0xE6] = {"INC", &CPU::INC, &CPU::ZP0, 5, AddrMode::ZP0};
+    lookup_[0xF6] = {"INC", &CPU::INC, &CPU::ZPX, 6, AddrMode::ZPX};
+    lookup_[0xEE] = {"INC", &CPU::INC, &CPU::ABS, 6, AddrMode::ABS};
+    lookup_[0xFE] = {"INC", &CPU::INC, &CPU::ABX, 7, AddrMode::ABX};
+
+    lookup_[0xC6] = {"DEC", &CPU::DEC, &CPU::ZP0, 5, AddrMode::ZP0};
+    lookup_[0xD6] = {"DEC", &CPU::DEC, &CPU::ZPX, 6, AddrMode::ZPX};
+    lookup_[0xCE] = {"DEC", &CPU::DEC, &CPU::ABS, 6, AddrMode::ABS};
+    lookup_[0xDE] = {"DEC", &CPU::DEC, &CPU::ABX, 7, AddrMode::ABX};
+
+    lookup_[0xE8] = {"INX", &CPU::INX, &CPU::IMP, 2, AddrMode::IMP};
+    lookup_[0xC8] = {"INY", &CPU::INY, &CPU::IMP, 2, AddrMode::IMP};
+    lookup_[0xCA] = {"DEX", &CPU::DEX, &CPU::IMP, 2, AddrMode::IMP};
+    lookup_[0x88] = {"DEY", &CPU::DEY, &CPU::IMP, 2, AddrMode::IMP};
+
+    // ASL, LSR, ROL, ROR
+    lookup_[0x0A] = {"ASL", &CPU::ASL, &CPU::ACC, 2, AddrMode::ACC};
+    lookup_[0x06] = {"ASL", &CPU::ASL, &CPU::ZP0, 5, AddrMode::ZP0};
+    lookup_[0x16] = {"ASL", &CPU::ASL, &CPU::ZPX, 6, AddrMode::ZPX};
+    lookup_[0x0E] = {"ASL", &CPU::ASL, &CPU::ABS, 6, AddrMode::ABS};
+    lookup_[0x1E] = {"ASL", &CPU::ASL, &CPU::ABX, 7, AddrMode::ABX};
+
+    lookup_[0x4A] = {"LSR", &CPU::LSR, &CPU::ACC, 2, AddrMode::ACC};
+    lookup_[0x46] = {"LSR", &CPU::LSR, &CPU::ZP0, 5, AddrMode::ZP0};
+    lookup_[0x56] = {"LSR", &CPU::LSR, &CPU::ZPX, 6, AddrMode::ZPX};
+    lookup_[0x4E] = {"LSR", &CPU::LSR, &CPU::ABS, 6, AddrMode::ABS};
+    lookup_[0x5E] = {"LSR", &CPU::LSR, &CPU::ABX, 7, AddrMode::ABX};
+
+    lookup_[0x2A] = {"ROL", &CPU::ROL, &CPU::ACC, 2, AddrMode::ACC};
+    lookup_[0x26] = {"ROL", &CPU::ROL, &CPU::ZP0, 5, AddrMode::ZP0};
+    lookup_[0x36] = {"ROL", &CPU::ROL, &CPU::ZPX, 6, AddrMode::ZPX};
+    lookup_[0x2E] = {"ROL", &CPU::ROL, &CPU::ABS, 6, AddrMode::ABS};
+    lookup_[0x3E] = {"ROL", &CPU::ROL, &CPU::ABX, 7, AddrMode::ABX};
+
+    lookup_[0x6A] = {"ROR", &CPU::ROR, &CPU::ACC, 2, AddrMode::ACC};
+    lookup_[0x66] = {"ROR", &CPU::ROR, &CPU::ZP0, 5, AddrMode::ZP0};
+    lookup_[0x76] = {"ROR", &CPU::ROR, &CPU::ZPX, 6, AddrMode::ZPX};
+    lookup_[0x6E] = {"ROR", &CPU::ROR, &CPU::ABS, 6, AddrMode::ABS};
+    lookup_[0x7E] = {"ROR", &CPU::ROR, &CPU::ABX, 7, AddrMode::ABX};
 }
 
 void CPU::reset() {
@@ -149,18 +248,6 @@ bool CPU::step() {
 
     cycles_ += inst.cycles + (extraCycle1 & extraCycle2);
     return !halted_;
-}
-
-uint8_t CPU::ADC() {
-    uint8_t operand = fetchData();
-    uint16_t carryIn = regs_.getFlag(StatusFlag::C) ? 1 : 0;
-    uint16_t sum = static_cast<uint16_t>(regs_.A) + operand + carryIn;
-
-    regs_.setFlag(StatusFlag::C, sum > 0xFF);
-    regs_.setFlag(StatusFlag::V, (~(regs_.A ^ operand) & (regs_.A ^ sum) & 0x80) != 0);
-    regs_.A = static_cast<uint8_t>(sum & 0xFF);
-    updateZN(regs_.A);
-    return 1;
 }
 
 uint8_t CPU::NOP() {
