@@ -13,9 +13,26 @@ void CPU::initLookupTable() {
         entry = {"XXX", &CPU::XXX, &CPU::IMP, 2, AddrMode::IMP};
     }
 
-    // Control básico
+    // Interrupciones y NOP
     lookup_[0x00] = {"BRK", &CPU::BRK, &CPU::IMP, 7, AddrMode::IMP};
+    lookup_[0x40] = {"RTI", &CPU::RTI, &CPU::IMP, 6, AddrMode::IMP};
     lookup_[0xEA] = {"NOP", &CPU::NOP, &CPU::IMP, 2, AddrMode::IMP};
+
+    // Saltos y Subrutinas
+    lookup_[0x4C] = {"JMP", &CPU::JMP, &CPU::ABS, 3, AddrMode::ABS};
+    lookup_[0x6C] = {"JMP", &CPU::JMP, &CPU::IND, 5, AddrMode::IND};
+    lookup_[0x20] = {"JSR", &CPU::JSR, &CPU::ABS, 6, AddrMode::ABS};
+    lookup_[0x60] = {"RTS", &CPU::RTS, &CPU::IMP, 6, AddrMode::IMP};
+
+    // Bifurcaciones Condicionales
+    lookup_[0x90] = {"BCC", &CPU::BCC, &CPU::REL, 2, AddrMode::REL};
+    lookup_[0xB0] = {"BCS", &CPU::BCS, &CPU::REL, 2, AddrMode::REL};
+    lookup_[0xF0] = {"BEQ", &CPU::BEQ, &CPU::REL, 2, AddrMode::REL};
+    lookup_[0x30] = {"BMI", &CPU::BMI, &CPU::REL, 2, AddrMode::REL};
+    lookup_[0xD0] = {"BNE", &CPU::BNE, &CPU::REL, 2, AddrMode::REL};
+    lookup_[0x10] = {"BPL", &CPU::BPL, &CPU::REL, 2, AddrMode::REL};
+    lookup_[0x50] = {"BVC", &CPU::BVC, &CPU::REL, 2, AddrMode::REL};
+    lookup_[0x70] = {"BVS", &CPU::BVS, &CPU::REL, 2, AddrMode::REL};
 
     // LDA
     lookup_[0xA9] = {"LDA", &CPU::LDA, &CPU::IMM, 2, AddrMode::IMM};
@@ -248,16 +265,6 @@ bool CPU::step() {
 
     cycles_ += inst.cycles + (extraCycle1 & extraCycle2);
     return !halted_;
-}
-
-uint8_t CPU::NOP() {
-    return 0;
-}
-
-uint8_t CPU::BRK() {
-    regs_.PC++;
-    halted_ = true;
-    return 0;
 }
 
 uint8_t CPU::XXX() {

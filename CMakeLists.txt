@@ -18,6 +18,7 @@ add_library(secure6502_core STATIC
     src/core/AddressingModes.cpp
     src/core/Instructions_LoadStore.cpp
     src/core/Instructions_ALU.cpp
+    src/core/Instructions_Control.cpp
     src/memory/MemorySystem.cpp
 )
 
