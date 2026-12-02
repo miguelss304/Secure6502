@@ -3,16 +3,8 @@ project(Secure6502 VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Advertencias recomendadas para mantener código limpio
-if(MSVC)
-    add_compile_options(/W4)
-else()
-    add_compile_options(-Wall -Wextra -Wpedantic)
-endif()
-
-# 1. Librería estática del núcleo (0 dependencias gráficas)
+# Librería estática del núcleo (100% independiente de Qt)
 add_library(secure6502_core STATIC
     src/core/CPU.cpp
     src/core/AddressingModes.cpp
@@ -21,18 +13,29 @@ add_library(secure6502_core STATIC
     src/core/Instructions_Control.cpp
     src/memory/MemorySystem.cpp
 )
+target_include_directories(secure6502_core PUBLIC include)
 
-target_include_directories(secure6502_core
-    PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
+# Ejecutable de consola
+add_executable(secure6502_cli src/main.cpp)
+target_link_libraries(secure6502_cli PRIVATE secure6502_core)
 
-# 2. Ejecutable de consola para validación del núcleo
-add_executable(secure6502_cli
-    src/main.cpp
-)
+# Batería de pruebas automatizadas (CTest)
+enable_testing()
 
-target_link_libraries(secure6502_cli
-    PRIVATE
-        secure6502_core
-)
+add_executable(test_addressing tests/test_addressing.cpp)
+target_link_libraries(test_addressing PRIVATE secure6502_core)
+add_test(NAME AddressingAndMemoryTests COMMAND test_addressing)
+
+add_executable(test_alu_flags tests/test_alu_flags.cpp)
+target_link_libraries(test_alu_flags PRIVATE secure6502_core)
+add_test(NAME ALUAndFlagsTests COMMAND test_alu_flags)
+
+add_executable(test_stack_interrupts tests/test_stack_interrupts.cpp)
+target_link_libraries(test_stack_interrupts PRIVATE secure6502_core)
+add_test(NAME StackAndInterruptsTests COMMAND test_stack_interrupts)
+
+add_executable(test_functional_rom tests/test_functional_rom.cpp)
+target_link_libraries(test_functional_rom PRIVATE secure6502_core)
+add_test(NAME FunctionalROMTest
+         COMMAND test_functional_rom
+         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
