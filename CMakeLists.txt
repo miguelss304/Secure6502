@@ -12,6 +12,10 @@ add_library(secure6502_core STATIC
     src/core/Instructions_ALU.cpp
     src/core/Instructions_Control.cpp
     src/memory/MemorySystem.cpp
+    src/security/PrivilegeManager.cpp
+    src/security/MemoryProtection.cpp
+    src/security/SecurityLogger.cpp
+    src/security/SecureMemoryBus.cpp
 )
 target_include_directories(secure6502_core PUBLIC include)
 
