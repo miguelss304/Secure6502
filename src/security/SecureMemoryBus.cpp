@@ -1,10 +1,24 @@
 #include "security/SecureMemoryBus.hpp"
+#include "core/CPU.hpp"
 #include <cstdio>
 
 namespace secure6502 {
 
 SecureMemoryBus::SecureMemoryBus(IMemoryBus& underlying_bus)
-    : bus_(underlying_bus) {}
+    : bus_(underlying_bus), exception_mgr_(privilege_mgr_, logger_) {}
+
+void SecureMemoryBus::attachToCpu(CPU& cpu) {
+    cpu.setBrkCallback([this]() {
+        if (enabled_) {
+            privilege_mgr_.enterSupervisor();
+        }
+    });
+    cpu.setRtiCallback([this]() {
+        if (enabled_) {
+            privilege_mgr_.restorePreviousMode();
+        }
+    });
+}
 
 void SecureMemoryBus::resetSecurityState() {
     privilege_mgr_.reset();
@@ -38,9 +52,7 @@ void SecureMemoryBus::enforceAccess(uint16_t address, AccessType op) {
         reason_buf
     };
 
-    logger_.log(event);
-    privilege_mgr_.enterSupervisor(); // Transfiere control al supervisor ante excepción
-    throw SecurityException(event);
+    exception_mgr_.raiseViolation(event);
 }
 
 uint8_t SecureMemoryBus::read(uint16_t address) {

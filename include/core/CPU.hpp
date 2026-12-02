@@ -4,6 +4,7 @@
 #include "memory/IMemoryBus.hpp"
 #include <array>
 #include <cstdint>
+#include <functional>
 
 namespace secure6502 {
 
@@ -13,10 +14,12 @@ public:
 
     void reset();
     bool step();
-    void irq(); // Interrupción enmascarable ($FFFE-$FFFF)
-    void nmi(); // Interrupción no enmascarable ($FFFA-$FFFB)
+    void irq();
+    void nmi();
 
     void setHaltOnBrk(bool halt) { halt_on_brk_ = halt; }
+    void setBrkCallback(std::function<void()> cb) { on_brk_ = std::move(cb); }
+    void setRtiCallback(std::function<void()> cb) { on_rti_ = std::move(cb); }
 
     const Registers& registers() const { return regs_; }
     const Registers& getRegisters() const { return regs_; }
@@ -36,6 +39,9 @@ private:
     bool halted_ = false;
     bool halt_on_brk_ = false;
 
+    std::function<void()> on_brk_;
+    std::function<void()> on_rti_;
+
     std::array<Instruction, 256> lookup_{};
     void initLookupTable();
 
@@ -47,14 +53,12 @@ private:
     void updateZN(uint8_t value);
     void branchIf(bool condition);
 
-    // 13 Modos de direccionamiento
     uint8_t IMP(); uint8_t ACC(); uint8_t IMM();
     uint8_t ZP0(); uint8_t ZPX(); uint8_t ZPY();
     uint8_t REL(); uint8_t ABS(); uint8_t ABX();
     uint8_t ABY(); uint8_t IND(); uint8_t IZX();
     uint8_t IZY();
 
-    // Paso 2: Carga, almacenamiento, transferencias, pila y banderas
     uint8_t LDA(); uint8_t LDX(); uint8_t LDY();
     uint8_t STA(); uint8_t STX(); uint8_t STY();
     uint8_t TAX(); uint8_t TAY(); uint8_t TXA();
@@ -63,7 +67,6 @@ private:
     uint8_t CLC(); uint8_t SEC(); uint8_t CLI(); uint8_t SEI();
     uint8_t CLV(); uint8_t CLD(); uint8_t SED();
 
-    // Paso 3: ALU
     uint8_t ADC(); uint8_t SBC();
     uint8_t AND(); uint8_t ORA(); uint8_t EOR(); uint8_t BIT();
     uint8_t CMP(); uint8_t CPX(); uint8_t CPY();
@@ -71,7 +74,6 @@ private:
     uint8_t INX(); uint8_t INY(); uint8_t DEX(); uint8_t DEY();
     uint8_t ASL(); uint8_t LSR(); uint8_t ROL(); uint8_t ROR();
 
-    // Paso 4: Saltos, bifurcaciones e interrupciones
     uint8_t JMP(); uint8_t JSR(); uint8_t RTS();
     uint8_t BCC(); uint8_t BCS(); uint8_t BEQ(); uint8_t BNE();
     uint8_t BMI(); uint8_t BPL(); uint8_t BVC(); uint8_t BVS();

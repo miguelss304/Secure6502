@@ -4,7 +4,7 @@ project(Secure6502 VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Librería estática del núcleo (100% independiente de Qt)
+# Librería estática del núcleo + extensión de seguridad (100% independiente de Qt)
 add_library(secure6502_core STATIC
     src/core/CPU.cpp
     src/core/AddressingModes.cpp
@@ -14,6 +14,7 @@ add_library(secure6502_core STATIC
     src/memory/MemorySystem.cpp
     src/security/PrivilegeManager.cpp
     src/security/MemoryProtection.cpp
+    src/security/ExceptionManager.cpp
     src/security/SecurityLogger.cpp
     src/security/SecureMemoryBus.cpp
 )
@@ -37,6 +38,10 @@ add_test(NAME ALUAndFlagsTests COMMAND test_alu_flags)
 add_executable(test_stack_interrupts tests/test_stack_interrupts.cpp)
 target_link_libraries(test_stack_interrupts PRIVATE secure6502_core)
 add_test(NAME StackAndInterruptsTests COMMAND test_stack_interrupts)
+
+add_executable(test_security tests/test_security.cpp)
+target_link_libraries(test_security PRIVATE secure6502_core)
+add_test(NAME SecurityExtensionTests COMMAND test_security)
 
 add_executable(test_functional_rom tests/test_functional_rom.cpp)
 target_link_libraries(test_functional_rom PRIVATE secure6502_core)

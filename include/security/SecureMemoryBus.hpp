@@ -1,5 +1,6 @@
 #pragma once
 #include "memory/IMemoryBus.hpp"
+#include "security/ExceptionManager.hpp"
 #include "security/MemoryProtection.hpp"
 #include "security/PrivilegeManager.hpp"
 #include "security/SecurityLogger.hpp"
@@ -7,9 +8,13 @@
 
 namespace secure6502 {
 
+class CPU;
+
 class SecureMemoryBus : public IMemoryBus {
 public:
     explicit SecureMemoryBus(IMemoryBus& underlying_bus);
+
+    void attachToCpu(CPU& cpu);
 
     uint8_t read(uint16_t address) override;
     void write(uint16_t address, uint8_t data) override;
@@ -36,6 +41,7 @@ private:
     PrivilegeManager privilege_mgr_;
     MemoryProtection mpu_;
     SecurityLogger logger_;
+    ExceptionManager exception_mgr_;
 
     void enforceAccess(uint16_t address, AccessType op);
 };

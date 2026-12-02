@@ -63,6 +63,10 @@ uint8_t CPU::BRK() {
 
     regs_.setFlag(StatusFlag::I, true);
 
+    if (on_brk_) {
+        on_brk_(); // Eleva privilegio a SUPERVISOR antes de leer el vector del sistema
+    }
+
     uint16_t lo = bus_.read(0xFFFE);
     uint16_t hi = bus_.read(0xFFFF);
     regs_.PC = static_cast<uint16_t>((hi << 8) | lo);
@@ -74,6 +78,10 @@ uint8_t CPU::RTI() {
     uint16_t lo = pop();
     uint16_t hi = pop();
     regs_.PC = static_cast<uint16_t>((hi << 8) | lo);
+
+    if (on_rti_) {
+        on_rti_(); // Restaura el modo de privilegio previo al regresar al código de usuario
+    }
     return 0;
 }
 
