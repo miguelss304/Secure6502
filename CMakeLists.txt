@@ -54,3 +54,5 @@ target_link_libraries(test_functional_rom PRIVATE secure6502_core)
 add_test(NAME FunctionalROMTest
          COMMAND test_functional_rom
          WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
+set_tests_properties(FunctionalROMTest PROPERTIES SKIP_RETURN_CODE 77)
