@@ -11,7 +11,8 @@ public:
     void reset();
     PrivilegeMode currentMode() const { return current_mode_; }
     bool isSupervisor() const { return current_mode_ == PrivilegeMode::SUPERVISOR; }
-
+    size_t contextDepth() const { return mode_stack_.size(); }   // <- nueva
+    
     // Transiciones de privilegio
     void dropToUser();
     void enterSupervisor();        // Guarda el modo anterior en pila y sube a SUPERVISOR

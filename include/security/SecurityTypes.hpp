@@ -33,6 +33,7 @@ struct SecurityViolationEvent {
     AccessType operation;      // READ, WRITE o EXECUTE
     PrivilegeMode mode;        // Modo activo al momento de la infracción
     std::string reason;        // Descripción del rechazo
+    uint64_t cycle = 0;        // Ciclos de CPU acumulados al iniciar la instrucción infractora
 };
 
 class SecurityException : public std::runtime_error {

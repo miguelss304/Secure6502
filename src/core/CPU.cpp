@@ -257,6 +257,9 @@ void CPU::updateZN(uint8_t value) {
 bool CPU::step() {
     if (halted_) return false;
 
+    instr_start_regs_ = regs_;
+    instr_start_cycles_ = cycles_;
+
     opcode_ = fetchOpcode();
     const Instruction& inst = lookup_[opcode_];
 
@@ -271,6 +274,11 @@ uint8_t CPU::XXX() {
     char buf[64];
     std::snprintf(buf, sizeof(buf), "Opcode no implementado: 0x%02X en PC=0x%04X", opcode_, regs_.PC - 1);
     throw std::runtime_error(buf);
+}
+
+void CPU::abortInstruction() {
+    regs_ = instr_start_regs_;
+    cycles_ = instr_start_cycles_;
 }
 
 } // namespace secure6502

@@ -7,7 +7,7 @@ Disassembler::Disassembler(const MemorySystem& memory, const std::array<Instruct
     : memory_(memory), lookup_(lookup) {}
 
 uint8_t Disassembler::peek(uint16_t address) const {
-    return const_cast<MemorySystem&>(memory_).read(address);
+    return memory_.peek(address);
 }
 
 DisassembledInstruction Disassembler::disassembleAt(uint16_t address) const {

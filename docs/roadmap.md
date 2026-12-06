@@ -1,75 +1,59 @@
 # Secure6502 — Roadmap Técnico y Guía de Implementación
 
-> **Estado actual del proyecto:** **Frente A completado e integrado en `main`**. El núcleo (`Core`) del MOS 6502 NMOS cuenta con los 13 modos de direccionamiento, los 151 *opcodes* oficiales, manejo de pila y soporte para interrupciones (`BRK`, `RTI`, `IRQ`, `NMI`), totalmente desacoplado de interfaces gráficas y políticas de seguridad.
+> **Estado actual del proyecto:** el **Frente A** (núcleo del 6502), el **Frente B** (memoria y validación funcional, Hito 2) y la **Etapa 4** (extensión de seguridad, Hito 3) están completados. El núcleo fue certificado con el *6502 Functional Test* de Klaus Dormann (`PC = $3469`) y la batería de `ctest` pasa al 100% (9 suites). La extensión de seguridad incluye una política de violaciones configurable (`HALT` o `VECTOR`, con excepciones precisas) y registra el ciclo de reloj de cada infracción. También existe un depurador con desensamblador, cinco escenarios de demostración y un cargador de consola (`secure6502_cli`) que ejecuta los 4 experimentos comparativos en modo clásico y protegido, con métricas y salida CSV. **Pendiente:** interfaz Qt/QML y entregables académicos (artículo y sustentación).
 
 ---
 
 ## Tabla de Contenidos
-1. [Fase Actual: Frente B — Subsistema de Memoria y Validación Funcional (Etapa 2)](#1-fase-actual-frente-b--subsistema-de-memoria-y-validación-funcional-etapa-2)
-2. [Siguiente Fase: Extensión de Seguridad Secure6502 (Etapa 4)](#2-siguiente-fase-extensión-de-seguridad-secure6502-etapa-4)
-3. [Fase Visual: Interfaz Híbrida Qt Widgets + QML (Etapas 3 y 5)](#3-fase-visual-interfaz-híbrida-qt-widgets--qml-etapas-3-y-5)
-4. [Fase Final: Experimentación, Artículo IEEE y Sustentación (Etapa 6)](#4-fase-final-experimentación-artículo-ieee-y-sustentación-etapa-6)
-5. [Flujo de Trabajo en Equipo (Git y Codespaces vs. Local)](#5-flujo-de-trabajo-en-equipo-git-y-codespaces-vs-local)
+1. [Resumen de Hitos](#1-resumen-de-hitos)
+2. [Trabajo Completado](#2-trabajo-completado)
+3. [Programas de Ejemplo y Cargador CLI](#3-programas-de-ejemplo-y-cargador-cli)
+4. [Fase Visual: Interfaz Híbrida Qt Widgets + QML (Etapas 3 y 5)](#4-fase-visual-interfaz-híbrida-qt-widgets--qml-etapas-3-y-5)
+5. [Fase Final: Experimentación, Artículo IEEE y Sustentación (Etapa 6)](#5-fase-final-experimentación-artículo-ieee-y-sustentación-etapa-6)
+6. [Flujo de Trabajo en Equipo (Git y Codespaces vs. Local)](#6-flujo-de-trabajo-en-equipo-git-y-codespaces-vs-local)
 
 ---
 
-## 1. Fase Actual: Frente B — Subsistema de Memoria y Validación Funcional (Etapa 2)
+## 1. Resumen de Hitos
 
-**Objetivo:** Dotar al sistema de memoria de capacidades reales (regiones RAM/ROM, carga de binarios) y certificar matemáticamente que los 151 *opcodes* del Frente A cumplen con la especificación original del MOS 6502 antes de añadir seguridad o gráficos.
-
-**Rama recomendada:** `feature/memory-tests` (desarrollable 100% en GitHub Codespaces).
-
-### 1.1. Evolución de `MemorySystem` (`include/memory/` y `src/memory/`)
-Hasta ahora, `MemorySystem` es un arreglo plano de 64 KB donde cualquier dirección puede escribirse. Para soportar programas reales y pruebas de hardware:
-
-1. **Atributos de región por página (`MemoryRegionType`):**
-   * Dividir los 64 KB (`65536` bytes) en **256 páginas de 256 bytes** (`address >> 8`).
-   * Definir `enum class MemoryRegionType { RAM, ROM, UNMAPPED }`.
-   * Crear `setRegionType(uint16_t start_addr, uint16_t end_addr, MemoryRegionType type)`.
-   * **Regla de hardware en `write(address, data)`:** Si la página destino está marcada como `ROM` o `UNMAPPED`, la escritura se ignora silenciosamente (comportamiento estándar del 6502 sin lanzar excepción de seguridad todavía).
-2. **Cargador de programas y ROMs:**
-   * `loadBytes(uint16_t start_addr, const std::vector<uint8_t>& data)`: carga vectores de bytes en memoria (ideal para pruebas unitarias).
-   * `loadBinary(const std::string& filepath, uint16_t start_addr)`: lee archivos `.bin` compilados desde disco mediante `std::ifstream` en modo binario.
-3. **Telemetría básica del bus:**
-   * Contadores internos (`read_count_`, `write_count_`, `fetch_count_`) con un método `resetCounters()` para auditar cuántos ciclos de bus consume cada instrucción en las pruebas.
-
-### 1.2. Configuración de Pruebas Automatizadas con `CTest`
-Habilitar `enable_testing()` en `CMakeLists.txt` para ejecutar toda la batería de pruebas desde la terminal con `ctest --output-on-failure`.
-
-Crear la siguiente estructura en `tests/`:
-* **`tests/test_addressing.cpp`:**
-  * Verificar *wrap-around* en página cero (`ZPX` / `ZPY`: `$FF + $02` debe resolver a `$0001`, nunca a `$0101`).
-  * Verificar ciclo extra (`+1`) al cruzar frontera de página en `ABX`, `ABY` e `IZY`.
-  * Verificar el *bug* clásico de hardware en `JMP ($30FF)` (lee el byte bajo de `$30FF` y el byte alto de `$3000`, sin incrementar la página).
-* **`tests/test_alu_flags.cpp`:**
-  * Verificar bandera de desbordamiento con signo `V` en `ADC` (`0x7F + 0x01 = 0x80` $\rightarrow$ `V=1, N=1, C=0`) y `SBC` (`0x80 - 0x01 = 0x7F` $\rightarrow$ `V=1, N=0, C=1`).
-  * Verificar aritmética decimal BCD (`SED`): `0x09 + 0x01 = 0x10`, `0x99 + 0x01 = 0x00` con `C=1`, y restas BCD con `SBC`.
-  * Verificar desplazamientos (`ASL`, `LSR`, `ROL`, `ROR`) tanto en acumulador (`ACC`) como en memoria (`ZP0`, `ABS`).
-* **`tests/test_stack_interrupts.cpp`:**
-  * Verificar `JSR` apilando `PC - 1` y `RTS` retomando en `PC + 1`.
-  * Verificar `PHP` marcando bits `B` y `U` en `1`, y `PLP` ignorando el bit `B`.
-  * Verificar que `IRQ` se ignora cuando `I=1`, mientras que `NMI` siempre se ejecuta saltando a `$FFFA–$FFFB`.
-
-### 1.3. Certificación con el *6502 Functional Test* de Klaus Dormann
-Esta es la prueba estándar de la industria para validar emuladores 6502:
-1. Descargar el binario `6502_functional_test.bin` (65.536 bytes exactos) en `tests/roms/`.
-2. Cargar los 64 KB completos como `RAM` (el test escribe código automodificable en memoria baja) y establecer `PC = 0x0400`.
-3. Ejecutar `cpu.step()` en bucle detectando si el procesador entra en un bucle infinito sobre la misma instrucción (`prev_pc == current_pc`, es decir, `JMP *`):
-   * **Éxito total:** Se detiene exactamente en **`PC = 0x3469`**. Esto garantiza que las 151 instrucciones y sus banderas funcionan sin errores.
-   * **Fallo:** Se detiene en otra dirección; dicha dirección señala la instrucción exacta que falló.
-
-> **Criterio de cierre del Frente B (Hito 2):** `ctest --output-on-failure` pasa al 100% y el test de Klaus Dormann alcanza `$3469`.
+| Hito | Criterio de cierre | Estado |
+| :--- | :--- | :---: |
+| **Frente A** | 13 modos de direccionamiento, 151 *opcodes* oficiales, pila e interrupciones | ✅ Completado |
+| **Hito 2 (Frente B)** | `ctest` al 100% y el test de Klaus Dormann alcanza `$3469` | ✅ Completado |
+| **Hito 3 (Etapa 4)** | Un mismo binario corrompe datos del sistema sin seguridad y es bloqueado con `Secure6502` activo | ✅ Completado |
+| **Depurador** | Ejecución paso a paso, breakpoints, traza, desensamblador y escenarios de demostración | ✅ Completado |
+| **Cierre de seguridad** | Política de violaciones (`HALT`/`VECTOR`), excepciones precisas, ciclo en eventos y decisiones de diseño documentadas | ✅ Completado |
+| **Programas de ejemplo y CLI** | Los 4 experimentos ejecutables en modo clásico y protegido, con métricas y CSV | ✅ Completado |
+| **Interfaz Qt/QML** | Entorno visual de depuración y monitoreo | ⏳ Pendiente |
+| **Etapa 6** | Experimentos, artículo IEEE y sustentación | ⏳ Pendiente |
 
 ---
 
-## 2. Siguiente Fase: Extensión de Seguridad Secure6502 (Etapa 4)
+## 2. Trabajo Completado
 
-**Objetivo:** Construir el aporte central del proyecto: una capa experimental de seguridad que intercepta el bus de memoria para imponer modos de privilegio y permisos granulados (`R`, `W`, `X`) sin modificar el núcleo `CPU`.
+### 2.1. Núcleo del 6502 (Frente A)
+* Tabla de instrucciones (`lookup_`) con los 151 *opcodes* oficiales y los 13 modos de direccionamiento.
+* Aritmética binaria y decimal (BCD del NMOS), operaciones lógicas, comparaciones, desplazamientos, pila, saltos y ramas.
+* Interrupciones: `BRK`, `RTI`, `IRQ` y `NMI`.
+* Conteo de ciclos con penalización por cruce de página y por rama tomada, y bug de hardware de `JMP ($xxFF)`.
+* El núcleo depende únicamente de la interfaz `IMemoryBus`, sin acoplamiento a Qt ni a la política de seguridad.
 
-**Rama recomendada:** `feature/security-extension` (desarrollable 100% en GitHub Codespaces).
+### 2.2. Subsistema de memoria y validación (Frente B)
+* `MemorySystem` de 64 KB dividido en 256 páginas de 256 bytes con tipos `RAM`, `ROM` y `UNMAPPED`. Las escrituras en `ROM`/`UNMAPPED` se ignoran, y las lecturas en `UNMAPPED` devuelven `$FF`.
+* Cargadores `loadBytes()`, `loadProgram()` y `loadBinary()`, más `setResetVector()`.
+* Telemetría del bus: `readCount()`, `writeCount()`, `fetchCount()` y `resetStats()`.
+* `peek()` de solo lectura sin efectos secundarios, usado por el `Disassembler` para no alterar los contadores del bus.
+* Pruebas con `CTest`:
 
-### 2.1. Arquitectura de Intercepción (Patrón Decorator / Proxy sobre `IMemoryBus`)
-Como `CPU` depende únicamente de la interfaz abstracta `IMemoryBus`, crearemos una clase **`SecureMemoryBus : public IMemoryBus`** que envuelve al `MemorySystem` físico:
+| Prueba | Cobertura |
+| :--- | :--- |
+| `test_addressing` | RAM/ROM, wrap-around de página cero (`ZPX`, `IZX`), penalización por cruce de página (`ABX`, `ABY`, `IZY`), escrituras sin penalización, bug de `JMP ($xxFF)`, ciclos de ramas |
+| `test_alu_flags` | `ADC`/`SBC` binario y BCD (casos límite), banderas `N V Z C`, `BIT`, desplazamientos y rotaciones en acumulador y memoria, `CMP`, `INC`/`DEC` |
+| `test_stack_interrupts` | `JSR`/`RTS`, `PHP`/`PLP`, `PHA`/`PLA`, `TXS`/`TSX`, `IRQ` enmascarada, `NMI`, `BRK`/`RTI`, halt-on-BRK |
+| `test_functional_rom` | *6502 Functional Test* de Klaus Dormann (`tests/roms/6502_functional_test.bin`, no versionado). Se marca como *Skipped* si falta la ROM |
+
+### 2.3. Extensión de seguridad Secure6502 (Etapa 4)
+Arquitectura de intercepción mediante *Proxy* sobre `IMemoryBus`:
 
 ```text
 [ CPU 6502 ] ---> [ SecureMemoryBus (MPU + Privilegios) ] ---> [ MemorySystem (64 KB) ]
@@ -77,87 +61,188 @@ Como `CPU` depende únicamente de la interfaz abstracta `IMemoryBus`, crearemos 
                            +---> ¿Violación? ---> [ SecurityLogger ] + [ ExceptionManager ]
 ```
 
-* Si `security_enabled_ == false`: `SecureMemoryBus` reenvía `read()`, `write()` y `fetch()` directamente a `MemorySystem` (modo MOS 6502 clásico).
-* Si `security_enabled_ == true`: antes de tocar `MemorySystem`, consulta al `PrivilegeManager` y a la `MemoryProtectionUnit` (MPU).
+* **`SecureMemoryBus`:** con `setEnabled(false)` reenvía todo al `MemorySystem` (modo MOS 6502 clásico). Con seguridad activa valida `read()`, `write()` y `fetch()` antes de tocar la memoria. Conecta los callbacks de `BRK` y `RTI` de la CPU mediante `attachToCpu()`.
+* **`PrivilegeManager`:** modo actual (`SUPERVISOR` tras `reset()`, o `USER` con `dropToUser()`) y pila de contexto para llamadas al sistema anidadas, con `contextDepth()` para consultar su profundidad.
+* **`MemoryProtection` (MPU):** tabla de 256 páginas con permisos `R`/`W`/`X` independientes para `USER` y `SUPERVISOR`. Tras `reset()` aplica política *zero-trust*: el supervisor tiene `RWX` y el usuario no tiene acceso.
+* **`SecurityLogger`:** historial de `SecurityViolationEvent` con `PC` de la instrucción, dirección objetivo, tipo de acceso (`READ`/`WRITE`/`EXECUTE`), modo activo, motivo y **ciclo de reloj** (ciclos de CPU acumulados al iniciar la instrucción infractora).
+* **`ExceptionManager`:** ante una violación registra el evento, eleva a `SUPERVISOR` y lanza `SecurityException`.
+* **Transiciones controladas:** `BRK` desde `USER` guarda el modo, sube a `SUPERVISOR` y salta a `$FFFE–$FFFF`; `RTI` restaura el modo previo.
 
-### 2.2. Componentes del Subsistema `src/security/`
-1. **`PrivilegeManager`:**
-   * Mantiene el modo actual: `PrivilegeMode::SUPERVISOR` (por defecto tras `reset()`) o `PrivilegeMode::USER`.
-   * Administra una **pila de contexto de privilegios** para soportar llamadas al sistema e interrupciones anidadas sin corromper el estado.
-2. **`MemoryProtectionUnit` (MPU):**
-   * Divide el mapa de 64 KB en regiones configurables (ej. Código Supervisor `$E000–$FFFF`, Datos Supervisor `$0200–$03FF`, Código Usuario `$8000–$DFFF`, Datos Usuario `$0400–$7FFF`, Región Compartida `$0000–$00FF`).
-   * Cada descriptor de región define máscaras de permisos independientes para `USER` y `SUPERVISOR`:
-     * `R` (*Read*): requerido en `bus.read(addr)`.
-     * `W` (*Write*): requerido en `bus.write(addr, val)`.
-     * `X` (*Execute*): requerido en `bus.fetch(addr)` (impide ejecutar datos como código / protección tipo NX).
-3. **`SecurityLogger`:**
-   * Almacena un historial estructurado (`std::vector<SecurityEvent>`) con: ciclo de reloj, dirección involucrada, tipo de acceso (`FETCH`/`READ`/`WRITE`), modo de privilegio activo, `PC` de la instrucción infractora y motivo del rechazo.
-4. **`ExceptionManager` y Transiciones Controladas (`BRK` / `RTI`):**
-   * **Llamadas al sistema (*Syscalls*):** Cuando un programa en modo `USER` ejecuta `BRK` (`$00`), el controlador intercepta la transición, guarda el modo `USER`, cambia a `SUPERVISOR` y cede el control al vector `$FFFE–$FFFF`. Al finalizar la rutina del sistema con `RTI` (`$40`), se restaura el modo `USER`.
-   * **Violación de seguridad:** Si una instrucción en `USER` intenta leer/escribir memoria del supervisor o ejecutar código desde una región sin permiso `X`, `SecureMemoryBus` **bloquea la operación** (la memoria no se altera), registra el evento en `SecurityLogger` y dispara una excepción de seguridad hacia un vector dedicado del supervisor (o detiene la ejecución según la política configurada).
+**Mapa de memoria de la política por defecto** (`Debugger::applyDefaultSecurityPolicy()`):
 
-> **Criterio de cierre de Etapa 4 (Hito 3):** Pruebas unitarias en `tests/test_security.cpp` demuestran que un mismo binario en modo `USER` corrompe datos del sistema cuando la seguridad está apagada, pero es bloqueado y atrapado por el supervisor cuando `Secure6502` está activo.
+| Región | Uso | USER | SUPERVISOR |
+| :--- | :--- | :---: | :---: |
+| `$0000–$01FF` | Página cero y pila | `RW-` | `RW-` |
+| `$0200–$03FF` | Datos de usuario | `RW-` | `RW-` |
+| `$8000–$9FFF` | Código de usuario | `R-X` | `RWX` |
+| `$C000–$CFFF` | Código del supervisor | `---` | `R-X` |
+| `$D000–$DFFF` | Datos del supervisor | `---` | `RW-` |
+| `$FF00–$FFFF` | Vectores del sistema | `---` | `R-X` |
 
----
+El resto del espacio queda sin acceso para `USER` y con `RWX` para `SUPERVISOR`.
 
-## 3. Fase Visual: Interfaz Híbrida Qt Widgets + QML (Etapas 3 y 5)
+**Política de violaciones** (`Debugger::setViolationPolicy`):
 
-**Objetivo:** Construir un entorno visual interactivo de depuración y monitoreo arquitectónico que consuma el estado del motor C++ sin duplicar lógica de emulación.
+| Política | Comportamiento |
+| :--- | :--- |
+| `HALT` (por defecto) | La ejecución se detiene en estado `SECURITY_VIOLATION`; la memoria queda intacta y el evento se registra. |
+| `VECTOR` | Una violación cometida por `USER` restaura los registros al inicio de la instrucción (`CPU::abortInstruction()`), apila el contexto y salta al **vector `$FFF8–$FFF9`** en modo `SUPERVISOR` (`CPU::enterException()`). El manejador decide cómo continuar y termina con `RTI`. |
 
-> **Nota de entorno:** A partir de esta fase se requiere **Qt 6 (Widgets + Quick/QML)** instalado localmente en el computador (Windows/Linux/macOS) o mediante compilación local del repositorio, ya que GitHub Codespaces no ejecuta ventanas gráficas nativas de escritorio de forma directa.
+Reglas del modelo:
 
-### 3.1. Puente C++ $\leftrightarrow$ Interfaz (`EmulatorController`)
-Crear una clase puente en `src/application/EmulatorController.cpp` (heredando de `QObject`) que:
-* Contiene las instancias de `MemorySystem`, `SecureMemoryBus`, `CPU` y `Debugger`.
-* Expone propiedades y señales (`Q_PROPERTY`, `signals`, `slots`) para los controles de ejecución (`run()`, `pause()`, `stepInstruction()`, `reset()`, `toggleSecurity(bool)`).
-* Utiliza un `QTimer` desacoplado para ejecutar lotes de instrucciones a velocidad configurable y emitir una señal `stateUpdated()` a una tasa constante (ej. 30–60 FPS) para no saturar la interfaz.
+* **Excepciones precisas en registros y ciclos:** el manejador ve el `PC` de la instrucción infractora. Como un `RTI` sin modificar reejecutaría la instrucción y volvería a fallar, el manejador debe redirigir la dirección de retorno apilada (el escenario `VIOLATION_HANDLER` lo hace). *Limitación:* en instrucciones con varias escrituras (`JSR`, `BRK`), las escrituras previas al fallo no se deshacen; quedan por encima del `SP` y son inofensivas.
+* **Falta del supervisor = fatal:** solo las violaciones de `USER` se entregan al manejador; una violación cometida en modo `SUPERVISOR` detiene la ejecución, lo que evita bucles de doble falta.
+* **Contexto de privilegio:** una violación se comporta como una excepción de hardware, simétrica a `BRK`: apila el modo actual y sube a `SUPERVISOR`. Con `HALT`, `reset()` limpia el contexto; con `VECTOR`, el `RTI` del manejador lo restaura.
+* **`RTI` desde `USER`:** con la pila de modos vacía el modo resultante es `USER`; un marco de pila falsificado no permite escalar privilegios (la ejecución en regiones del supervisor falla por falta de permiso `X`).
+* **Instrucciones privilegiadas:** `SEI`, `CLI`, `PLP` y `TXS` no se restringen. Solo afectan al propio programa y la página de pila ya está protegida por la MPU; restringirlas rompería la compatibilidad con programas clásicos sin ganar protección real. Queda como limitación documentada.
 
-### 3.2. Componentes Gráficos (`ui/`)
-1. **Estructura Principal en Qt Widgets (`QMainWindow` + `QDockWidget`):**
-   * **Barra de herramientas:** Botones `Run`, `Pause`, `Step`, `Reset`, selector de velocidad y interruptor `Secure6502 ON/OFF`.
-   * **Panel de Registros (`CPU Viewer`):** Visualización en hexadecimal y binario de `A`, `X`, `Y`, `SP`, `PC` y cada bandera individual del registro `P` (`N V - B D I Z C`).
-   * **Desensamblador en vivo (`Disassembly`):** Decodifica instrucciones alrededor de `PC` leyendo directamente la tabla `cpu.getLookupTable()` construida en el Frente A.
-   * **Visor Hexadecimal (`Memory Viewer`):** Tabla paginada de los 64 KB con código de colores según el tipo de región (RAM, ROM, Usuario, Supervisor).
-   * **Consola de Auditoría (`Security Events`):** Tabla conectada al `SecurityLogger` mostrando alertas en rojo ante cualquier infracción.
-2. **Visualización Animada en Qt Quick / QML (`QQuickWidget`):**
-   * Diagrama de bloques interactivo del procesador: muestra el flujo de datos entre la `CPU`, el `MemoryBus`, la `MPU` y la `Memoria`.
-   * Indicador visual dinámico del anillo activo (`USER` en verde/azul vs. `SUPERVISOR` en ámbar/rojo) y animación de bloqueo cuando la MPU rechaza un acceso ilegal.
+**Pruebas:**
 
----
+| Prueba | Cobertura |
+| :--- | :--- |
+| `test_security` | Los 4 experimentos: corrupción de escritura, bloqueo de ejecución en datos, aislamiento de lectura y llamada al sistema `BRK → SUPERVISOR → RTI → USER` |
+| `test_security_hardening` | Ciclo de reloj en eventos (escritura y ejecución), `BRK` anidado, `RTI` falsificado sin escalada de privilegios, contexto restaurable tras una violación |
+| `test_violation_handler` | `abortInstruction()` y `enterException()`, escenario `VIOLATION_HANDLER` de extremo a extremo y falta fatal del supervisor |
 
-## 4. Fase Final: Experimentación, Artículo IEEE y Sustentación (Etapa 6)
-
-**Objetivo:** Generar evidencia experimental cuantitativa y cualitativa para el artículo final IEEE y la sustentación de 8–10 minutos.
-
-### 4.1. Batería de Experimentos Comparativos (`programs/examples/`)
-Escribir 4 programas en ensamblador 6502 y ejecutar cada uno en **Modo Clásico (6502 original)** vs. **Modo Protegido (Secure6502)**:
-
-1. **Experimento 1 — Corrupción de Memoria del Sistema:** Un programa de usuario con un puntero desbordado escribe sobre la zona de variables del monitor (`$0200`) y los vectores de interrupción (`$FFFE`).
-   * *Resultado esperado:* En 6502 clásico el sistema colapsa; en Secure6502 la MPU bloquea el `STA` y el supervisor captura la infracción.
-2. **Experimento 2 — Ejecución de Datos (Simulación de Buffer Overflow / NX):** Un programa de usuario intenta saltar (`JMP`) hacia un buffer de datos de entrada (`$0450`) que no tiene permiso `X`.
-   * *Resultado esperado:* En 6502 clásico ejecuta código arbitrario; en Secure6502 el ciclo `fetch()` es rechazado antes de decodificar el opcode.
-3. **Experimento 3 — Lectura no autorizada de secretos del Supervisor:** Código de usuario intenta leer (`LDA`) claves almacenadas en la región protegida del supervisor.
-   * *Resultado esperado:* Bloqueo en `read()` y registro forense en `SecurityLogger`.
-4. **Experimento 4 — Llamada legítima a servicios del sistema (`BRK` / `RTI`):** Código de usuario solicita mediante `BRK` que el supervisor escriba un dato en una zona protegida y retorne limpiamente con `RTI`.
-   * *Resultado esperado:* Transición exitosa `USER` $\rightarrow$ `SUPERVISOR` $\rightarrow$ `USER` preservando integridad.
-
-### 4.2. Entregables Académicos Finales
-* **Artículo IEEE (Formato doble columna + referencias APA):**
-  * Ampliar la propuesta inicial con las secciones de *Diseño e Implementación*, *Resultados Experimentales* (tablas comparativas de los 4 experimentos, capturas de la interfaz Qt/QML y métricas de ciclos/latencia), *Conclusiones* y *Declaración obligatoria de uso de IA*.
-* **Sustentación (8–10 minutos):**
-  * Presentación concisa de la arquitectura desacoplada y demostración en vivo ejecutando los experimentos 1 y 4 alternando el interruptor de `Secure6502`.
+### 2.4. Depurador (`src/debugger/`)
+* `Debugger`: `step()`, `run(max_steps)`, breakpoints, traza circular de 256 entradas, estados (`READY`, `PAUSED`, `HALTED`, `SECURITY_VIOLATION`) y captura de la última violación.
+* `Disassembler`: decodifica todos los modos de direccionamiento a partir de la tabla de instrucciones de la CPU.
+* Escenarios precargados (`loadDemoScenario`): `WRITE_CORRUPTION`, `NX_EXECUTION`, `READ_LEAK`, `SYSCALL_BRK` y `VIOLATION_HANDLER` (violación atendida por el supervisor), ejecutables con la seguridad activada o desactivada. Cada escenario fija su propia política de violaciones: `VECTOR` solo en `VIOLATION_HANDLER`.
+* La traza marca con `[VIOLACION]` las instrucciones infractoras atendidas por el manejador.
+* `tests/test_debugger.cpp` verifica desensamblador, breakpoints, traza y escenarios de demostración.
 
 ---
 
-## 5. Flujo de Trabajo en Equipo (Git y Codespaces vs. Local)
+## 3. Programas de Ejemplo y Cargador CLI
 
-| Etapa | Entorno Recomendado | Rama Git sugerida | Responsable Principal |
-| :--- | :--- | :--- | :--- |
-| **Frente A (Core 6502)** | GitHub Codespaces | `feature/cpu-core` *(Completado)* | Miguel / Diego |
-| **Frente B (Memoria + Tests)** | GitHub Codespaces | `feature/memory-tests` | Compañero / Ambos |
-| **Etapa 4 (Extensión Seguridad)** | GitHub Codespaces | `feature/security-extension` | Diego Alejandro Rodríguez |
-| **Etapas 3 y 5 (Interfaz Qt/QML)** | Local (Qt Creator / CLion + Qt 6) | `feature/qt-ui` | Ambos (integración) |
-| **Etapa 6 (Experimentos + Paper)** | Local + Overleaf | `main` (vía merges verificados) | Ambos |
+**Objetivo:** producir los programas que alimentan los experimentos del artículo y un cargador de consola que los ejecute en ambos modos y recolecte las métricas. **Estado: completado.**
+
+**Rama:** `feature/examples`.
+
+### 3.1. Decisiones de diseño de la extensión de seguridad (resueltas)
+
+| Decisión | Resolución | Verificación |
+| :--- | :--- | :--- |
+| Política ante violaciones | `ViolationPolicy`: `HALT` por defecto o `VECTOR` (vector `$FFF8–$FFF9`). Solo las violaciones de `USER` llegan al manejador; una falta del supervisor es fatal | `test_violation_handler` |
+| Estado de la CPU tras una violación | Excepciones precisas en registros y ciclos (`abortInstruction()`). Limitación: las escrituras múltiples previas al fallo (`JSR`, `BRK`) no se deshacen | `test_violation_handler` |
+| Pila de modos tras una violación | La violación es una excepción de hardware simétrica a `BRK`: apila el modo y sube a `SUPERVISOR`. El `RTI` del manejador lo restaura; con `HALT`, `reset()` lo limpia | `test_security_hardening` |
+| `RTI` ejecutado desde `USER` | Con la pila de modos vacía el modo es `USER`; un marco falsificado no escala privilegios | `test_security_hardening` |
+| Instrucciones privilegiadas | `SEI`, `CLI`, `PLP` y `TXS` no se restringen; limitación documentada | — |
+| Ciclo de reloj en eventos | `SecurityViolationEvent::cycle`: ciclos acumulados al iniciar la instrucción infractora | `test_security_hardening` |
+
+### 3.2. Catálogo de experimentos y ejecutor (`ExamplePrograms`)
+Vive en la librería `secure6502_core` (`include/examples/ExamplePrograms.hpp`, `src/examples/ExamplePrograms.cpp`), de modo que lo reutilizan la CLI, las pruebas y la futura interfaz. Los programas se definen como bytes con el ensamblador 6502 comentado al lado de cada instrucción, sin dependencias de ensambladores externos.
+
+| # | Nombre CLI | Programa de usuario | Sonda | Clásico | Secure6502 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `corruption` | Un puntero corrupto en página cero escribe en `$D000` | `$D000` | `$AA → $FF` (corrompido) | `STA` bloqueado, `$D000` intacto |
+| 2 | `nx` | `JMP` a un payload inyectado en `$0300` | `$0200` | `$00 → $99` (payload ejecutado) | Fetch rechazado antes de decodificar |
+| 3 | `leak` | `LDA $D010` y copia del secreto a `$0200` | `$0200` | `$00 → $77` (secreto filtrado) | Lectura bloqueada, sin filtración |
+| 4 | `syscall` | `BRK #$01`; el supervisor escribe `$88` en `$D000` y hace `RTI` | `$D000` | `$00 → $88` (servicio completado) | Igual, **con los mismos pasos y ciclos** |
+
+Elementos comunes a todos los experimentos:
+* **Vectores:** `RESET → $8000`, `BRK/IRQ → $C000` y violación de la MPU `→ $C100` (solo se usa con la política `VECTOR`).
+* **Manejador de violaciones (`$C100`):** registra la falta en `$D001`, redirige el retorno apilado al punto de recuperación y ejecuta `RTI`.
+* **Punto de recuperación (`$8100`):** el usuario marca `$0201 = $55` y termina.
+* **Fin de programa:** bucle `JMP *`; el ejecutor detecta que el `PC` no cambia y da el programa por completado.
+* **Sonda:** una dirección de memoria cuyo valor final indica si el sistema fue comprometido (o, en el experimento 4, si el servicio se completó).
+
+`runExample(programa, seguridad, política, max_pasos)` ejecuta el experimento desde cero en un `Debugger` nuevo y devuelve un `ExperimentResult` con el resultado, los pasos, los ciclos (sin contar el reset), los contadores del bus, la primera violación registrada, el modo y `PC` finales y el valor de la sonda.
+
+**Prueba:** `test_examples` (`ExperimentsTests`) fija el resultado de los 4 experimentos en las tres configuraciones (clásico, `HALT` y `VECTOR`) y verifica que el experimento 4 consume los mismos pasos y ciclos con y sin protección.
+
+### 3.3. Cargador de consola (`secure6502_cli`)
+
+```text
+secure6502_cli [--list] [--example <n|nombre|all>] [--mode <classic|secure|both>]
+               [--policy <halt|vector|both>] [--max-steps <n>] [--csv] [--help]
+```
+
+Por defecto ejecuta los 4 experimentos en tres configuraciones: **6502 clásico**, **Secure6502 con `HALT`** y **Secure6502 con `VECTOR`**. La tabla incluye pasos, ciclos, lecturas, escrituras y fetches del bus, número de violaciones, valor de la sonda y el detalle de cada violación (tipo de acceso, dirección, modo, `PC` y ciclo). Con `--csv` la salida está lista para las tablas del artículo:
+
+```powershell
+.\build\secure6502_cli.exe --csv > resultados.csv
+```
+
+### 3.4. Notas para interpretar los resultados
+* **Contadores del bus:** miden solo los accesos que llegan a la memoria física. Un acceso bloqueado por la MPU nunca llega, así que en modo protegido los contadores pueden ser menores que en modo clásico.
+* **Sin sobrecosto en ciclos:** la MPU valida en el mismo ciclo de bus, de modo que un programa legítimo (experimento 4) consume exactamente los mismos ciclos con y sin protección.
+* **Un `RTI` sin modificar reejecutaría la instrucción infractora** (las excepciones son precisas), por lo que el manejador redirige la dirección de retorno al punto de recuperación.
+
+> **Criterio de cierre (cumplido):** los 4 programas se ejecutan desde `secure6502_cli` en modo clásico y protegido, y `ctest` pasa al 100%.
+
+---
+
+## 4. Fase Visual: Interfaz Híbrida Qt Widgets + QML (Etapas 3 y 5)
+
+**Objetivo:** construir un entorno visual interactivo de depuración y monitoreo arquitectónico que consuma el estado del motor C++ sin duplicar lógica de emulación.
+
+> **Nota de entorno:** a partir de esta fase se requiere **Qt 6 (Widgets + Quick/QML)** instalado localmente (Windows/Linux/macOS), ya que GitHub Codespaces no ejecuta ventanas gráficas nativas de escritorio.
+
+### 4.1. Puente C++ ↔ Interfaz (`EmulatorController`)
+Crear `src/application/EmulatorController.cpp` (hereda de `QObject`) como envoltura del `Debugger`, que ya contiene las instancias de `MemorySystem`, `SecureMemoryBus` y `CPU`. El controlador debe:
+* Exponer propiedades y señales (`Q_PROPERTY`, `signals`, `slots`) para `run()`, `pause()`, `stepInstruction()`, `reset()`, `toggleSecurity(bool)` y la carga de escenarios.
+* Usar un `QTimer` desacoplado para ejecutar lotes de instrucciones a velocidad configurable y emitir `stateUpdated()` a una tasa constante (30–60 FPS) para no saturar la interfaz.
+* Mantener el núcleo (`secure6502_core`) libre de dependencias de Qt: el código de Qt vive en un ejecutable o librería aparte.
+
+### 4.2. Componentes gráficos (`ui/`)
+1. **Estructura principal en Qt Widgets (`QMainWindow` + `QDockWidget`):**
+   * **Barra de herramientas:** `Run`, `Pause`, `Step`, `Reset`, selector de velocidad, selector de escenario e interruptor `Secure6502 ON/OFF`.
+   * **Panel de registros (`CPU Viewer`):** `A`, `X`, `Y`, `SP`, `PC` y cada bandera de `P` (`N V - B D I Z C`) en hexadecimal y binario.
+   * **Desensamblador en vivo:** instrucciones alrededor de `PC` mediante `Disassembler::disassembleRange()`.
+   * **Visor hexadecimal (`Memory Viewer`):** tabla paginada de los 64 KB, con colores según el tipo de región (RAM, ROM, Usuario, Supervisor) leyendo con `peek()`.
+   * **Consola de auditoría (`Security Events`):** tabla conectada al `SecurityLogger` con alertas en rojo ante cualquier infracción.
+   * **Traza de ejecución:** vista de `traceHistory()` del `Debugger`.
+2. **Visualización animada en Qt Quick / QML (`QQuickWidget`):**
+   * Diagrama de bloques interactivo del flujo `CPU → MemoryBus → MPU → Memoria`.
+   * Indicador dinámico del anillo activo (`USER` en verde/azul vs. `SUPERVISOR` en ámbar/rojo) y animación de bloqueo cuando la MPU rechaza un acceso.
+
+> **Criterio de cierre:** la interfaz ejecuta los 4 escenarios de demostración, mostrando en vivo registros, desensamblado, memoria, modo de privilegio y violaciones.
+
+---
+
+## 5. Fase Final: Experimentación, Artículo IEEE y Sustentación (Etapa 6)
+
+**Objetivo:** generar evidencia experimental cuantitativa y cualitativa para el artículo final IEEE y la sustentación de 8–10 minutos.
+
+### 5.1. Batería de experimentos comparativos
+Ejecutar cada programa del catálogo (`src/examples/ExamplePrograms.cpp`) con `secure6502_cli` en **Modo Clásico (6502 original)** y **Modo Protegido (Secure6502)**:
+
+1. **Experimento 1 — Corrupción de memoria del sistema:** un programa de usuario escribe sobre datos protegidos del supervisor (`$D000` en los escenarios actuales).
+   * *Resultado esperado:* en 6502 clásico la escritura corrompe el dato; en Secure6502 la MPU bloquea el `STA` y el supervisor captura la infracción. Con la política `VECTOR` (escenario `VIOLATION_HANDLER`), el supervisor además registra la falta y el usuario retoma la ejecución en un punto de recuperación.
+2. **Experimento 2 — Ejecución de datos (simulación de *buffer overflow* / NX):** un programa de usuario ejecuta `JMP` hacia un buffer de datos (`$0300`) sin permiso `X`.
+   * *Resultado esperado:* en 6502 clásico ejecuta código arbitrario; en Secure6502 el `fetch()` es rechazado antes de decodificar el opcode.
+3. **Experimento 3 — Lectura no autorizada de secretos del supervisor:** código de usuario intenta `LDA` sobre la región protegida (`$D010`).
+   * *Resultado esperado:* bloqueo en `read()` y registro forense en `SecurityLogger`.
+4. **Experimento 4 — Llamada legítima a servicios del sistema (`BRK` / `RTI`):** el usuario solicita mediante `BRK` que el supervisor escriba un dato en una zona protegida y retorne con `RTI`.
+   * *Resultado esperado:* transición exitosa `USER → SUPERVISOR → USER` preservando integridad.
+
+### 5.2. Métricas a recolectar
+Todas las métricas de ciclos, bus y violaciones se obtienen con `secure6502_cli --csv`.
+
+* Ciclos de CPU consumidos por cada experimento en ambos modos (`totalCycles()`).
+* Tráfico del bus (`readCount()`, `writeCount()`, `fetchCount()`) y eventos del `SecurityLogger`.
+* Resultado de cada experimento (memoria alterada o intacta, estado final del `Debugger`).
+* Evidencia de corrección del núcleo: resultado del test de Klaus Dormann (instrucciones y ciclos ejecutados).
+* Capturas de la interfaz Qt/QML durante cada experimento.
+
+### 5.3. Entregables académicos finales
+* **Artículo IEEE (formato doble columna + referencias APA):** ampliar la propuesta inicial con *Diseño e Implementación*, *Resultados Experimentales* (tablas comparativas de los 4 experimentos, capturas y métricas), *Conclusiones* y la **declaración obligatoria de uso de IA**.
+* **Sustentación (8–10 minutos):** presentación de la arquitectura desacoplada y demostración en vivo de los experimentos 1 y 4 alternando el interruptor de `Secure6502`.
+
+---
+
+## 6. Flujo de Trabajo en Equipo (Git y Codespaces vs. Local)
+
+| Etapa | Entorno recomendado | Rama Git sugerida | Responsable principal | Estado |
+| :--- | :--- | :--- | :--- | :---: |
+| **Frente A (Core 6502)** | GitHub Codespaces | `feature/cpu-core` | Miguel / Diego | ✅ |
+| **Frente B (Memoria + Tests)** | GitHub Codespaces | `feature/memory-tests` | Compañero / Ambos | ✅ |
+| **Etapa 4 (Extensión de seguridad)** | GitHub Codespaces | `feature/security-extension` | Diego Alejandro Rodríguez | ✅ |
+| **Cierre de seguridad (política `VECTOR`)** | GitHub Codespaces | `feature/security-polish` | Ambos | ✅ |
+| **Programas de ejemplo y CLI** | GitHub Codespaces | `feature/examples` | Ambos | ✅ |
+| **Etapas 3 y 5 (Interfaz Qt/QML)** | Local (Qt Creator / CLion + Qt 6) | `feature/qt-ui` | Ambos (integración) | ⏳ |
+| **Etapa 6 (Experimentos + Paper)** | Local + Overleaf | `main` (vía merges verificados) | Ambos | ⏳ |
 
 ### Reglas rápidas de sincronización en Git
 1. Antes de iniciar cualquier tarea nueva, actualizar `main`:
@@ -165,5 +250,11 @@ Escribir 4 programas en ensamblador 6502 y ejecutar cada uno en **Modo Clásico 
    git checkout main && git pull origin main
    ```
 2. Crear siempre una rama descriptiva (`git checkout -b feature/nombre-tarea`).
-3. Nunca subir la carpeta `build/` (ya cubierta en `.gitignore`).
-4. Antes de hacer `git merge` hacia `main`, verificar que `cmake --build build && ctest --test-dir build --output-on-failure` pase sin errores.
+3. No subir la carpeta `build/` (cubierta en `.gitignore`) ni la ROM de Klaus Dormann (`tests/roms/*.bin`).
+4. Antes de hacer `git merge` hacia `main`, verificar que la compilación y las pruebas pasen sin errores (en `Debug`, para que los `assert` estén activos):
+   ```bash
+   cmake -B build -DCMAKE_BUILD_TYPE=Debug
+   cmake --build build
+   ctest --test-dir build --output-on-failure
+   ```
+   > En PowerShell 5.1 ejecuta los comandos por separado, ya que `&&` no está soportado.

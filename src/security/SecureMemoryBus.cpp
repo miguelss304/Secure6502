@@ -8,6 +8,7 @@ SecureMemoryBus::SecureMemoryBus(IMemoryBus& underlying_bus)
     : bus_(underlying_bus), exception_mgr_(privilege_mgr_, logger_) {}
 
 void SecureMemoryBus::attachToCpu(CPU& cpu) {
+    cpu_ = &cpu;
     cpu.setBrkCallback([this]() {
         if (enabled_) {
             privilege_mgr_.enterSupervisor();
@@ -49,7 +50,8 @@ void SecureMemoryBus::enforceAccess(uint16_t address, AccessType op) {
         address,
         op,
         mode,
-        reason_buf
+        reason_buf,
+        cpu_ ? cpu_->totalCycles() : 0
     };
 
     exception_mgr_.raiseViolation(event);

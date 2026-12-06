@@ -17,6 +17,11 @@ public:
     void irq();
     void nmi();
 
+
+    // Excepción síncrona (p. ej. violación de seguridad): apila PC y P (B=0), activa I y salta al vector
+    void enterException(uint16_t vector_address);
+    // Deshace los efectos de la instrucción en curso sobre registros y ciclos (excepción precisa)
+    void abortInstruction();
     void setHaltOnBrk(bool halt) { halt_on_brk_ = halt; }
     void setBrkCallback(std::function<void()> cb) { on_brk_ = std::move(cb); }
     void setRtiCallback(std::function<void()> cb) { on_rti_ = std::move(cb); }
@@ -78,6 +83,10 @@ private:
     uint8_t BCC(); uint8_t BCS(); uint8_t BEQ(); uint8_t BNE();
     uint8_t BMI(); uint8_t BPL(); uint8_t BVC(); uint8_t BVS();
     uint8_t BRK(); uint8_t RTI(); uint8_t NOP(); uint8_t XXX();
+
+    Registers instr_start_regs_{};
+    uint64_t instr_start_cycles_ = 0;
+    void serviceInterrupt(uint16_t vector_address);
 };
 
 } // namespace secure6502

@@ -20,6 +20,7 @@ public:
     uint8_t read(uint16_t address) override;
     void write(uint16_t address, uint8_t data) override;
     uint8_t fetch(uint16_t address) override;
+    uint8_t peek(uint16_t address) const;
 
     void clear();
     void setRegionType(uint16_t start, uint16_t end, MemoryRegionType type);

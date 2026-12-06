@@ -1,19 +1,35 @@
 {
+    "version": "2.0.0",
     "tasks": [
         {
-            "type": "cppbuild",
-            "label": "C/C++: g++ compilar archivo activo",
-            "command": "/usr/bin/g++",
+            "label": "CMake: configurar (Debug)",
+            "type": "shell",
+            "command": "cmake",
             "args": [
-                "-fdiagnostics-color=always",
-                "-g",
-                "${file}",
-                "-o",
-                "${fileDirname}/${fileBasenameNoExtension}"
+                "-B",
+                "build",
+                "-DCMAKE_BUILD_TYPE=Debug"
             ],
             "options": {
-                "cwd": "${fileDirname}"
+                "cwd": "${workspaceFolder}"
             },
+            "problemMatcher": [],
+            "detail": "Genera el directorio build/ en modo Debug (necesario para que los assert estén activos)."
+        },
+        {
+            "label": "CMake: compilar",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "build",
+                "--config",
+                "Debug"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "CMake: configurar (Debug)",
             "problemMatcher": [
                 "$gcc"
             ],
@@ -21,8 +37,79 @@
                 "kind": "build",
                 "isDefault": true
             },
-            "detail": "Tarea generada por el depurador."
+            "detail": "Configura y compila todo el proyecto (librería, CLI y pruebas)."
+        },
+        {
+            "label": "CTest: ejecutar pruebas",
+            "type": "shell",
+            "command": "ctest",
+            "args": [
+                "--test-dir",
+                "build",
+                "-C",
+                "Debug",
+                "--output-on-failure"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "CMake: compilar",
+            "problemMatcher": [],
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+            "detail": "Compila y ejecuta toda la batería de pruebas."
+        },
+        {
+            "label": "CTest: test funcional (Klaus Dormann)",
+            "type": "shell",
+            "command": "ctest",
+            "args": [
+                "--test-dir",
+                "build",
+                "-C",
+                "Debug",
+                "-R",
+                "FunctionalROMTest",
+                "-V"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "CMake: compilar",
+            "problemMatcher": [],
+            "detail": "Ejecuta solo la certificación con la ROM de Klaus Dormann (salida detallada)."
+        },
+        {
+            "label": "Ejecutar secure6502_cli",
+            "type": "shell",
+            "command": "${workspaceFolder}/build/secure6502_cli",
+            "windows": {
+                "command": "${workspaceFolder}/build/secure6502_cli.exe"
+            },
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "CMake: compilar",
+            "problemMatcher": [],
+            "detail": "Compila y ejecuta la aplicación de consola."
+        },
+        {
+            "label": "CMake: limpiar y reconfigurar",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "build",
+                "--target",
+                "clean"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "detail": "Elimina los artefactos compilados (build/ se conserva)."
         }
-    ],
-    "version": "2.0.0"
+    ]
 }

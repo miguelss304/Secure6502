@@ -56,6 +56,13 @@ uint8_t MemorySystem::fetch(uint16_t address) {
     return storage_[address];
 }
 
+uint8_t MemorySystem::peek(uint16_t address) const {
+    if (page_types_[address >> 8] == MemoryRegionType::UNMAPPED) {
+        return 0xFF; // Mismo valor que devolvería read() en espacio no mapeado
+    }
+    return storage_[address];
+}
+
 void MemorySystem::loadBytes(uint16_t start_address, const std::vector<uint8_t>& data) {
     for (size_t i = 0; i < data.size(); ++i) {
         uint32_t addr = static_cast<uint32_t>(start_address) + static_cast<uint32_t>(i);

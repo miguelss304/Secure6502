@@ -18,11 +18,18 @@ enum class ExecutionState {
     SECURITY_VIOLATION
 };
 
+// Qué ocurre cuando el código de USER viola la política de la MPU
+enum class ViolationPolicy {
+    HALT,   // La ejecución se detiene en estado SECURITY_VIOLATION
+    VECTOR  // La violación salta al manejador del supervisor (vector $FFF8-$FFF9)
+};
+
 enum class DemoScenario {
-    WRITE_CORRUPTION, // Usuario intenta sobrescribir datos del supervisor ($D000)
-    NX_EXECUTION,     // Usuario salta a ejecutar código inyectado en datos ($0300)
-    READ_LEAK,        // Usuario intenta leer secretos del supervisor ($D010)
-    SYSCALL_BRK       // Llamada legítima de servicio vía BRK -> SUPERVISOR -> RTI -> USER
+    WRITE_CORRUPTION,  // Usuario intenta sobrescribir datos del supervisor ($D000)
+    NX_EXECUTION,      // Usuario salta a ejecutar código inyectado en datos ($0300)
+    READ_LEAK,         // Usuario intenta leer secretos del supervisor ($D010)
+    SYSCALL_BRK,       // Llamada legítima de servicio vía BRK -> SUPERVISOR -> RTI -> USER
+    VIOLATION_HANDLER  // Violación de USER atendida por el supervisor, que redirige la ejecución
 };
 
 struct TraceEntry {
@@ -35,6 +42,9 @@ struct TraceEntry {
 
 class Debugger {
 public:
+    // Vector de violación de seguridad (libre entre el final de los vectores NMI/RESET/IRQ)
+    static constexpr uint16_t kViolationVector = 0xFFF8;
+
     Debugger();
 
     void reset();
@@ -48,6 +58,10 @@ public:
     void clearBreakpoints();
     bool hasBreakpoint(uint16_t address) const;
     const std::unordered_set<uint16_t>& breakpoints() const { return breakpoints_; }
+
+    // Política ante violaciones de seguridad (los escenarios de demostración fijan la suya)
+    void setViolationPolicy(ViolationPolicy policy) { violation_policy_ = policy; }
+    ViolationPolicy violationPolicy() const { return violation_policy_; }
 
     // Escenarios de demostración precargados
     void loadDemoScenario(DemoScenario scenario, bool enable_security);
@@ -73,6 +87,7 @@ private:
     Disassembler disassembler_;
 
     ExecutionState state_ = ExecutionState::READY;
+    ViolationPolicy violation_policy_ = ViolationPolicy::HALT;
     std::optional<SecurityViolationEvent> last_violation_;
     std::string status_message_ = "Sistema listo";
 

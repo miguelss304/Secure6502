@@ -67,8 +67,37 @@ bool Debugger::step() {
         return true;
 
     } catch (const SecurityException& ex) {
-        state_ = ExecutionState::SECURITY_VIOLATION;
         last_violation_ = ex.event();
+
+        // Solo las violaciones de USER se entregan al manejador; una falta del
+        // propio supervisor es fatal (evita bucles de doble falta).
+        if (violation_policy_ == ViolationPolicy::VECTOR &&
+            ex.event().mode == PrivilegeMode::USER) {
+            try {
+                cpu_.abortInstruction();                 // PC apunta a la instrucción infractora
+                cpu_.enterException(kViolationVector);   // El modo ya fue elevado por el ExceptionManager
+                step_counter_++;
+
+                if (trace_history_.size() >= kMaxTraceEntries) {
+                    trace_history_.pop_front();
+                }
+                trace_history_.push_back(TraceEntry{
+                    step_counter_,
+                    current_pc,
+                    disasm.disassembly + " [VIOLACION]",
+                    mode_before,
+                    cpu_.totalCycles()
+                });
+
+                state_ = ExecutionState::PAUSED;
+                status_message_ = "Violacion atendida por el supervisor";
+                return true;
+            } catch (const std::exception&) {
+                // El manejador no pudo iniciarse: se trata como falta fatal
+            }
+        }
+
+        state_ = ExecutionState::SECURITY_VIOLATION;
         status_message_ = ex.what();
         return false;
 
@@ -159,7 +188,32 @@ void Debugger::loadDemoScenario(DemoScenario scenario, bool enable_security) {
             // Supervisor ($C000): LDA #$88; STA $D000; RTI
             memory_.loadProgram(0xC000, {0xA9, 0x88, 0x8D, 0x00, 0xD0, 0x40});
             break;
+
+        case DemoScenario::VIOLATION_HANDLER:
+            memory_.write(0xD000, 0xAA); // Dato protegido del supervisor
+            memory_.loadBytes(0xFFF8, {0x00, 0xC1}); // Vector de violación -> $C100
+            // Usuario ($8000): LDA #$FF; STA $D000 (viola); LDA #$01 (no se ejecuta); NOP
+            memory_.loadProgram(0x8000, {0xA9, 0xFF, 0x8D, 0x00, 0xD0, 0xA9, 0x01, 0xEA});
+            // Punto de recuperación del usuario ($8010): LDA #$77; NOP
+            memory_.loadProgram(0x8010, {0xA9, 0x77, 0xEA});
+            // Manejador ($C100): registra la falta en $D001, redirige el retorno a $8010 y hace RTI
+            memory_.loadProgram(0xC100, {
+                0xA9, 0xEE,             // LDA #$EE
+                0x8D, 0x01, 0xD0,       // STA $D001
+                0xBA,                   // TSX
+                0xA9, 0x10,             // LDA #$10
+                0x9D, 0x02, 0x01,       // STA $0102,X  (PC bajo apilado)
+                0xA9, 0x80,             // LDA #$80
+                0x9D, 0x03, 0x01,       // STA $0103,X  (PC alto apilado)
+                0x40                    // RTI
+            });
+            break;
     }
+
+    // Cada escenario fija su propia política ante violaciones
+    violation_policy_ = (scenario == DemoScenario::VIOLATION_HANDLER)
+                            ? ViolationPolicy::VECTOR
+                            : ViolationPolicy::HALT;
 
     reset();
     if (enable_security) {

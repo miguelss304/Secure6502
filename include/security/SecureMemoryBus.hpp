@@ -35,6 +35,7 @@ public:
 
 private:
     IMemoryBus& bus_;
+    const CPU* cpu_ = nullptr; 
     bool enabled_ = true;
     uint16_t last_fetch_pc_ = 0x0000;
 

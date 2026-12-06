@@ -21,6 +21,22 @@ void testDisassemblerOutput() {
     std::cout << "[OK] Desensamblador verificado\n";
 }
 
+void testDisassemblerHasNoSideEffects() {
+    Debugger dbg;
+    dbg.memory().loadProgram(0x8000, {0xAD, 0x00, 0xD0}); // LDA $D000
+    dbg.memory().resetStats();
+
+    auto inst = dbg.disassembler().disassembleAt(0x8000);
+    auto list = dbg.disassembler().disassembleRange(0x8000, 4);
+
+    assert(inst.disassembly == "LDA $D000");
+    assert(list.size() == 4);
+    assert(dbg.memory().readCount() == 0);
+    assert(dbg.memory().writeCount() == 0);
+    assert(dbg.memory().fetchCount() == 0);
+    std::cout << "[OK] El desensamblador no altera los contadores del bus\n";
+}
+
 void testBreakpointsAndTrace() {
     Debugger dbg;
     dbg.securityBus().setEnabled(false);
@@ -69,6 +85,7 @@ int main() {
     testDisassemblerOutput();
     testBreakpointsAndTrace();
     testDemoScenariosIntegration();
+    testDisassemblerHasNoSideEffects();
     std::cout << "Todas las pruebas del Debugger pasaron.\n";
     return 0;
 }

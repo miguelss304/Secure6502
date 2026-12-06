@@ -85,32 +85,30 @@ uint8_t CPU::RTI() {
     return 0;
 }
 
-void CPU::irq() {
-    if (regs_.getFlag(StatusFlag::I)) return; // Ignorada si interrupciones deshabilitadas
-
+void CPU::serviceInterrupt(uint16_t vector_address) {
     push(static_cast<uint8_t>((regs_.PC >> 8) & 0xFF));
     push(static_cast<uint8_t>(regs_.PC & 0xFF));
     push((regs_.P & ~0x10) | 0x20); // B=0, U=1
 
     regs_.setFlag(StatusFlag::I, true);
 
-    uint16_t lo = bus_.read(0xFFFE);
-    uint16_t hi = bus_.read(0xFFFF);
+    uint16_t lo = bus_.read(vector_address);
+    uint16_t hi = bus_.read(static_cast<uint16_t>(vector_address + 1));
     regs_.PC = static_cast<uint16_t>((hi << 8) | lo);
     cycles_ += 7;
 }
 
+void CPU::irq() {
+    if (regs_.getFlag(StatusFlag::I)) return; // Ignorada si interrupciones deshabilitadas
+    serviceInterrupt(0xFFFE);
+}
+
 void CPU::nmi() {
-    push(static_cast<uint8_t>((regs_.PC >> 8) & 0xFF));
-    push(static_cast<uint8_t>(regs_.PC & 0xFF));
-    push((regs_.P & ~0x10) | 0x20); // B=0, U=1
+    serviceInterrupt(0xFFFA);
+}
 
-    regs_.setFlag(StatusFlag::I, true);
-
-    uint16_t lo = bus_.read(0xFFFA);
-    uint16_t hi = bus_.read(0xFFFB);
-    regs_.PC = static_cast<uint16_t>((hi << 8) | lo);
-    cycles_ += 7;
+void CPU::enterException(uint16_t vector_address) {
+    serviceInterrupt(vector_address);
 }
 
 uint8_t CPU::NOP() {
