@@ -1,6 +1,6 @@
 # Secure6502 — Roadmap Técnico y Guía de Implementación
 
-> **Estado actual del proyecto:** el **Frente A** (núcleo del 6502), el **Frente B** (memoria y validación funcional, Hito 2) y la **Etapa 4** (extensión de seguridad, Hito 3) están completados. El núcleo fue certificado con el *6502 Functional Test* de Klaus Dormann (`PC = $3469`) y la batería de `ctest` pasa al 100% (9 suites). La extensión de seguridad incluye una política de violaciones configurable (`HALT` o `VECTOR`, con excepciones precisas) y registra el ciclo de reloj de cada infracción. También existe un depurador con desensamblador, cinco escenarios de demostración y un cargador de consola (`secure6502_cli`) que ejecuta los 4 experimentos comparativos en modo clásico y protegido, con métricas y salida CSV. **Pendiente:** interfaz Qt/QML y entregables académicos (artículo y sustentación).
+> **Estado actual del proyecto:** el **Frente A** (núcleo del 6502), el **Frente B** (memoria y validación funcional, Hito 2) y la **Etapa 4** (extensión de seguridad, Hito 3) están completados. El núcleo fue certificado con el *6502 Functional Test* de Klaus Dormann (`PC = $3469`) y la batería de `ctest` pasa al 100% (9 suites). La extensión de seguridad incluye una política de violaciones configurable (`HALT` o `VECTOR`, con excepciones precisas) y registra el ciclo de reloj de cada infracción. También existe un depurador con desensamblador, cinco escenarios de demostración y un cargador de consola (`secure6502_cli`) que ejecuta los 4 experimentos comparativos en modo clásico y protegido, con métricas y salida CSV. También existe una interfaz Qt Widgets + QML (`secure6502_ui`) que muestra en vivo registros, desensamblado, memoria, modo de privilegio y violaciones. **Pendiente:** capturas de los experimentos y entregables académicos (artículo y sustentación).
 
 ---
 
@@ -24,7 +24,7 @@
 | **Depurador** | Ejecución paso a paso, breakpoints, traza, desensamblador y escenarios de demostración | ✅ Completado |
 | **Cierre de seguridad** | Política de violaciones (`HALT`/`VECTOR`), excepciones precisas, ciclo en eventos y decisiones de diseño documentadas | ✅ Completado |
 | **Programas de ejemplo y CLI** | Los 4 experimentos ejecutables en modo clásico y protegido, con métricas y CSV | ✅ Completado |
-| **Interfaz Qt/QML** | Entorno visual de depuración y monitoreo | ⏳ Pendiente |
+| **Interfaz Qt/QML** | La interfaz ejecuta los escenarios mostrando en vivo registros, desensamblado, memoria, modo de privilegio y violaciones | ✅ Completado |
 | **Etapa 6** | Experimentos, artículo IEEE y sustentación | ⏳ Pendiente |
 
 ---
@@ -173,31 +173,38 @@ Por defecto ejecuta los 4 experimentos en tres configuraciones: **6502 clásico*
 
 ---
 
-## 4. Fase Visual: Interfaz Híbrida Qt Widgets + QML (Etapas 3 y 5)
+## 4. Interfaz Híbrida Qt Widgets + QML (Etapas 3 y 5)
 
-**Objetivo:** construir un entorno visual interactivo de depuración y monitoreo arquitectónico que consuma el estado del motor C++ sin duplicar lógica de emulación.
+**Objetivo:** construir un entorno visual interactivo de depuración y monitoreo arquitectónico que consuma el estado del motor C++ sin duplicar lógica de emulación. **Estado: completado.**
 
-> **Nota de entorno:** a partir de esta fase se requiere **Qt 6 (Widgets + Quick/QML)** instalado localmente (Windows/Linux/macOS), ya que GitHub Codespaces no ejecuta ventanas gráficas nativas de escritorio.
+**Rama:** `feature/qt-ui` (desarrollo local con Qt Creator; GitHub Codespaces no ejecuta ventanas nativas).
 
 ### 4.1. Puente C++ ↔ Interfaz (`EmulatorController`)
-Crear `src/application/EmulatorController.cpp` (hereda de `QObject`) como envoltura del `Debugger`, que ya contiene las instancias de `MemorySystem`, `SecureMemoryBus` y `CPU`. El controlador debe:
-* Exponer propiedades y señales (`Q_PROPERTY`, `signals`, `slots`) para `run()`, `pause()`, `stepInstruction()`, `reset()`, `toggleSecurity(bool)` y la carga de escenarios.
-* Usar un `QTimer` desacoplado para ejecutar lotes de instrucciones a velocidad configurable y emitir `stateUpdated()` a una tasa constante (30–60 FPS) para no saturar la interfaz.
-* Mantener el núcleo (`secure6502_core`) libre de dependencias de Qt: el código de Qt vive en un ejecutable o librería aparte.
+`src/application/EmulatorController.{hpp,cpp}` (hereda de `QObject`) envuelve al `Debugger`, que ya contiene la CPU, el bus seguro y la memoria:
+* Expone propiedades (`Q_PROPERTY`: modo de privilegio, estado de ejecución, violaciones, `PC`, texto de la última violación) y slots (`run`, `pause`, `stepInstruction`, `reset`, `loadScenario`, `setSecurityEnabled`, `setViolationPolicyVector`, `setSpeed`, `toggleBreakpoint`).
+* Un `QTimer` (~30 FPS) ejecuta lotes de instrucciones a la velocidad elegida y emite `stateUpdated()`. Detiene la ejecución ante un breakpoint, una violación fatal o el bucle final `JMP *` de los programas.
+* Catálogo de 9 escenarios: las 5 demostraciones del `Debugger` y los 4 experimentos, cargados con `loadExample()`.
+* Cambiar el interruptor de seguridad o la política reinicia el escenario, porque el modo de privilegio solo es coherente tras un reset.
+* El núcleo (`secure6502_core`) permanece libre de dependencias de Qt.
 
-### 4.2. Componentes gráficos (`ui/`)
-1. **Estructura principal en Qt Widgets (`QMainWindow` + `QDockWidget`):**
-   * **Barra de herramientas:** `Run`, `Pause`, `Step`, `Reset`, selector de velocidad, selector de escenario e interruptor `Secure6502 ON/OFF`.
-   * **Panel de registros (`CPU Viewer`):** `A`, `X`, `Y`, `SP`, `PC` y cada bandera de `P` (`N V - B D I Z C`) en hexadecimal y binario.
-   * **Desensamblador en vivo:** instrucciones alrededor de `PC` mediante `Disassembler::disassembleRange()`.
-   * **Visor hexadecimal (`Memory Viewer`):** tabla paginada de los 64 KB, con colores según el tipo de región (RAM, ROM, Usuario, Supervisor) leyendo con `peek()`.
-   * **Consola de auditoría (`Security Events`):** tabla conectada al `SecurityLogger` con alertas en rojo ante cualquier infracción.
-   * **Traza de ejecución:** vista de `traceHistory()` del `Debugger`.
-2. **Visualización animada en Qt Quick / QML (`QQuickWidget`):**
-   * Diagrama de bloques interactivo del flujo `CPU → MemoryBus → MPU → Memoria`.
-   * Indicador dinámico del anillo activo (`USER` en verde/azul vs. `SUPERVISOR` en ámbar/rojo) y animación de bloqueo cuando la MPU rechaza un acceso.
+### 4.2. Componentes (`ui/`)
 
-> **Criterio de cierre:** la interfaz ejecuta los 4 escenarios de demostración, mostrando en vivo registros, desensamblado, memoria, modo de privilegio y violaciones.
+| Componente | Archivo | Descripción |
+| :--- | :--- | :--- |
+| Ventana principal | `MainWindow` | `QMainWindow` con barra de herramientas, `QDockWidget`s y menú *Ver* para mostrar u ocultar paneles |
+| Desensamblador | `MainWindow` | Instrucciones desde el `PC` con `Disassembler::disassembleRange()`; doble clic alterna breakpoints |
+| Panel de CPU | `MainWindow` | Registros en hexadecimal, binario y decimal, banderas `N V B D I Z C`, insignia del modo, ciclos y violaciones |
+| Visor de memoria | `MemoryModel` | `QAbstractTableModel` de los 64 KB con lectura por `peek()`; colores según la MPU, `PC` y última violación resaltados, columna ASCII y tooltips con permisos |
+| Eventos de seguridad y traza | `MainWindow` | Tablas conectadas al `SecurityLogger` y a `traceHistory()`; las violaciones salen en rojo |
+| Diagrama animado | `ui/qml/Diagram.qml` | Qt Quick dentro de un `QQuickWidget`: flujo `CPU → MPU/Bus → Memoria`, anillo de privilegio (`USER` azul, `SUPERVISOR` naranja) y animación de bloqueo |
+
+### 4.3. Compilación y notas de entorno
+* Requiere **Qt 6** (Widgets, Quick y QuickWidgets); probado con Qt 6.12.1 y MinGW 15.1 64-bit desde Qt Creator.
+* Opciones de CMake: `SECURE6502_BUILD_UI` (por defecto `ON`; se omite sola si no hay Qt) y `SECURE6502_UI_QML` (por defecto `ON`).
+* El ejecutable se crea con `add_executable` en lugar de `qt_add_executable`, para evitar el paso `qmlimportscan`, que falla cuando Qt está en una ruta con espacios y paréntesis (p. ej. `C:\Program Files (x86)`). Con ese tipo de ruta tampoco funciona el generador Ninja; usar **MinGW Makefiles** o, mejor, instalar Qt en `C:\Qt`.
+* `Diagram.qml` se incrusta como recurso y, si no se encuentra, se carga desde la carpeta de fuentes.
+
+> **Criterio de cierre (cumplido):** la interfaz ejecuta los escenarios de demostración y los 4 experimentos, mostrando en vivo registros, desensamblado, memoria, modo de privilegio y violaciones.
 
 ---
 
@@ -224,7 +231,12 @@ Todas las métricas de ciclos, bus y violaciones se obtienen con `secure6502_cli
 * Tráfico del bus (`readCount()`, `writeCount()`, `fetchCount()`) y eventos del `SecurityLogger`.
 * Resultado de cada experimento (memoria alterada o intacta, estado final del `Debugger`).
 * Evidencia de corrección del núcleo: resultado del test de Klaus Dormann (instrucciones y ciclos ejecutados).
-* Capturas de la interfaz Qt/QML durante cada experimento.
+* Capturas de la interfaz Qt/QML durante cada experimento. Conjunto sugerido (velocidad baja, con el panel de arquitectura visible):
+  1. Experimento 1 con Secure6502 activo y política `HALT`: bloqueo del `STA`, diagrama en rojo y evento registrado.
+  2. Experimento 1 con Secure6502 apagado: `$D000` pasa de `$AA` a `$FF` en el visor de memoria.
+  3. Experimento 1 con política `VECTOR`: el supervisor atiende la falta y el usuario retoma la ejecución.
+  4. Experimentos 2 (NX) y 3 (lectura de secretos) bloqueados.
+  5. Experimento 4 (`BRK`/`RTI`): el modo pasa por `USER → SUPERVISOR → USER`.
 
 ### 5.3. Entregables académicos finales
 * **Artículo IEEE (formato doble columna + referencias APA):** ampliar la propuesta inicial con *Diseño e Implementación*, *Resultados Experimentales* (tablas comparativas de los 4 experimentos, capturas y métricas), *Conclusiones* y la **declaración obligatoria de uso de IA**.
@@ -241,7 +253,7 @@ Todas las métricas de ciclos, bus y violaciones se obtienen con `secure6502_cli
 | **Etapa 4 (Extensión de seguridad)** | GitHub Codespaces | `feature/security-extension` | Diego Alejandro Rodríguez | ✅ |
 | **Cierre de seguridad (política `VECTOR`)** | GitHub Codespaces | `feature/security-polish` | Ambos | ✅ |
 | **Programas de ejemplo y CLI** | GitHub Codespaces | `feature/examples` | Ambos | ✅ |
-| **Etapas 3 y 5 (Interfaz Qt/QML)** | Local (Qt Creator / CLion + Qt 6) | `feature/qt-ui` | Ambos (integración) | ⏳ |
+| **Etapas 3 y 5 (Interfaz Qt/QML)** | Local (Qt Creator / CLion + Qt 6) | `feature/qt-ui` | Ambos (integración) | ✅ |
 | **Etapa 6 (Experimentos + Paper)** | Local + Overleaf | `main` (vía merges verificados) | Ambos | ⏳ |
 
 ### Reglas rápidas de sincronización en Git

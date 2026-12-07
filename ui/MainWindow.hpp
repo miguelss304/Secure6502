@@ -41,6 +41,7 @@ private:
     void refreshEvents();
     void refreshTrace();
     void refreshStatus();
+    void scrollMemoryToPc();
 
     EmulatorController* controller_;
     MemoryModel* memory_model_;

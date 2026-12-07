@@ -1,6 +1,6 @@
 # Secure6502
 
-Emulador del microprocesador MOS 6502 (NMOS) en C++20, con una extensión experimental de **aislamiento de memoria y modos de privilegio** (`USER` / `SUPERVISOR`). El proyecto también incluye un depurador con desensamblador y escenarios de demostración. La interfaz gráfica (Qt Widgets + QML) está planificada y aún no se ha implementado.
+Emulador del microprocesador MOS 6502 (NMOS) en C++20, con una extensión experimental de **aislamiento de memoria y modos de privilegio** (`USER` / `SUPERVISOR`). El proyecto también incluye un depurador con desensamblador y escenarios de demostración. La interfaz gráfica (Qt Widgets + QML) permite ejecutar los escenarios paso a paso y ver en vivo registros, memoria, modo de privilegio y violaciones.
 
 La idea central es comparar el mismo programa en dos modos:
 
@@ -12,7 +12,7 @@ La idea central es comparar el mismo programa en dos modos:
 - CMake 3.20 o superior
 - Compilador con soporte de C++20 (GCC, Clang o MSVC)
 
-El núcleo, la seguridad y el depurador no dependen de Qt. Qt 6 solo será necesario cuando se construya la interfaz gráfica.
+El núcleo, la seguridad y el depurador no dependen de Qt. Qt 6 (Widgets, Quick y QuickWidgets) solo se necesita para la interfaz gráfica; si no está instalado, CMake la omite y el resto del proyecto se compila igual.
 
 ## Compilación
 
@@ -58,6 +58,44 @@ Con generadores multi-configuración (por ejemplo, Visual Studio) indica la conf
 Cada experimento se ejecuta en tres configuraciones: **clásico**, **Secure6502 con `HALT`** y **Secure6502 con `VECTOR`**. La salida incluye pasos, ciclos, tráfico del bus, violaciones registradas y el valor de una *sonda* de memoria que indica si el sistema fue comprometido. Opciones completas con `--help`.
 
 > Los contadores del bus cuentan solo los accesos que llegan a la memoria física: un acceso bloqueado por la MPU no se contabiliza.
+
+## Interfaz gráfica
+
+`secure6502_ui` es una aplicación Qt 6 (Widgets + un diagrama animado en QML) que consume el estado del `Debugger` sin duplicar lógica de emulación. El núcleo sigue sin depender de Qt.
+
+**Qué muestra**
+
+| Panel | Contenido |
+| :--- | :--- |
+| Barra de control | Ejecutar/Pausar, Paso, Reiniciar, escenario (5 demostraciones + 4 experimentos), velocidad (1 a 200.000 inst/s), interruptor **Secure6502 ON/OFF** y política `HALT`/`VECTOR` |
+| Arquitectura (QML) | Diagrama CPU → MPU/Bus → Memoria: anillo de privilegio (`USER` azul, `SUPERVISOR` naranja, clásico gris) y animación de bloqueo cuando la MPU rechaza un acceso |
+| Desensamblador | Instrucciones desde el `PC`; doble clic en una fila alterna un breakpoint |
+| CPU | Registros en hexadecimal, binario y decimal, banderas `N V B D I Z C`, ciclos y violaciones |
+| Memoria (64 KB) | Visor hexadecimal coloreado según la MPU (supervisor, código y datos de usuario), `PC` y última violación resaltados, columna ASCII y salto con "Ir a $" |
+| Eventos de seguridad / Traza | Violaciones en rojo (ciclo, acceso, dirección, modo, `PC`) y últimas instrucciones ejecutadas |
+
+Cambiar el interruptor **Secure6502** o la política reinicia el escenario actual. Una demostración típica: elegir el Experimento 1, ejecutarlo con Secure6502 activado (la MPU bloquea el `STA`), apagar el interruptor y ejecutarlo de nuevo (`$D000` pasa de `$AA` a `$FF`).
+
+**Compilación (Qt Creator)**
+
+1. Instalar **Qt 6.12** con el kit **MinGW 64-bit** y Qt Creator (también sirve 6.8 LTS).
+2. Abrir el `CMakeLists.txt` en Qt Creator, elegir el kit y compilar.
+3. Ejecutar el objetivo `secure6502_ui`.
+
+Opciones de CMake:
+
+| Opción | Por defecto | Efecto |
+| :--- | :---: | :--- |
+| `SECURE6502_BUILD_UI` | `ON` | Construye la interfaz si Qt 6 está disponible; si no, la omite |
+| `SECURE6502_UI_QML` | `ON` | Incluye el diagrama QML; con `OFF` el dock de arquitectura muestra un aviso |
+
+**Problemas conocidos en Windows**
+
+| Síntoma | Causa y solución |
+| :--- | :--- |
+| `"C:/Program_Files_" no se reconoce como un comando...` durante `qmlimportscan` o al probar el compilador | Qt instalado en una ruta con espacios y paréntesis (p. ej. `C:\Program Files (x86)`). `cmd.exe` corta la ruta. Reinstalar Qt en `C:\Qt`. El proyecto usa `add_executable` (no `qt_add_executable`) para evitar el paso `qmlimportscan`. |
+| `Invalid or incomplete reply file created by CMake` | Directorio de compilación obsoleto o generador distinto al del kit. Borrar la carpeta de build del kit y reconfigurar. Con Qt en una ruta con paréntesis, usar el generador **MinGW Makefiles**: Ninja falla al probar el compilador. |
+| El diagrama dice "No se pudo cargar" | Verificar que `ui/qml/Diagram.qml` exista; el mensaje incluye la URL que se intentó cargar. |
 
 ## Pruebas
 
@@ -112,6 +150,8 @@ include/ y src/
 ├── debugger/   Debugger (step/run, breakpoints, traza), Disassembler
 ├── examples/   Catálogo de los 4 experimentos y ejecutor de métricas
 └── main.cpp    Ejecutable de consola (secure6502_cli)
+src/application/  EmulatorController (puente entre el Debugger y Qt)
+ui/             Interfaz Qt Widgets + QML (secure6502_ui)
 tests/          Pruebas automatizadas (CTest)
 docs/           Roadmap técnico del proyecto
 ```
@@ -171,7 +211,7 @@ Comportamiento principal:
 - [x] Depurador y desensamblador
 - [x] Batería de pruebas automatizadas con CTest
 - [x] Programas de ejemplo y CLI para los 4 experimentos (clásico vs. protegido, con métricas y CSV)
-- [ ] Interfaz gráfica Qt Widgets + QML
+- [x] Interfaz gráfica Qt Widgets + QML (registros, desensamblador, memoria, eventos y diagrama animado)
 - [ ] Experimentación, artículo IEEE y sustentación
 
 El plan detallado está en [`docs/roadmap.md`](docs/roadmap.md).

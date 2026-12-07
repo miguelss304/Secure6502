@@ -149,7 +149,7 @@ Rectangle {
         ScriptAction { script: { dot.visible = true; dot.x = cpu.x + cpu.width } }
         NumberAnimation { target: dot; property: "x"; to: bus.x - 14; duration: 160 }
         NumberAnimation { target: root; property: "flash"; to: 1.0; duration: 100 }
-        PauseAnimation { duration: 900 }
+        PauseAnimation { duration: 1800 }
         ScriptAction { script: dot.visible = false }
         NumberAnimation { target: root; property: "flash"; to: 0.0; duration: 400 }
     }

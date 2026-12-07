@@ -119,6 +119,7 @@ void EmulatorController::reloadCurrent() {
     skip_breakpoint_ = true;
     accum_ = 0.0;
     emit stateUpdated();
+    emit scenarioReloaded();
 }
 
 void EmulatorController::loadScenario(int index) {

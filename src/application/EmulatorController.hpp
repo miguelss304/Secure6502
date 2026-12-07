@@ -54,6 +54,7 @@ signals:
     void stateUpdated();
     void runningChanged(bool running);
     void securityChanged(bool enabled);
+    void scenarioReloaded(); // Se cargó o reinició un escenario (la interfaz recentra la memoria)
 
 private slots:
     void tick();

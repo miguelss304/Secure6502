@@ -96,6 +96,7 @@ MainWindow::MainWindow(QWidget* parent)
 
     connect(controller_, &EmulatorController::stateUpdated, this, &MainWindow::refresh);
     connect(controller_, &EmulatorController::runningChanged, this, &MainWindow::onRunningChanged);
+    connect(controller_, &EmulatorController::scenarioReloaded, this, &MainWindow::scrollMemoryToPc);
     connect(controller_, &EmulatorController::securityChanged, this, [this](bool enabled) {
         const QSignalBlocker blocker(security_check_);
         security_check_->setChecked(enabled);
@@ -259,7 +260,9 @@ QWidget* MainWindow::buildMemoryPanel() {
     memory_view_->setSelectionMode(QAbstractItemView::SingleSelection);
     memory_view_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     memory_view_->verticalHeader()->setDefaultSectionSize(20);
-    memory_view_->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    memory_view_->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
+    memory_view_->horizontalHeader()->setDefaultSectionSize(26);
+    memory_view_->setColumnWidth(MemoryModel::kBytesPerRow, 130); // Columna ASCII
     layout->addWidget(memory_view_, 1);
 
     auto* legend = new QLabel(panel);
@@ -544,6 +547,13 @@ void MainWindow::refreshStatus() {
 // ---------------------------------------------------------------------------------------
 // Interacción
 // ---------------------------------------------------------------------------------------
+
+void MainWindow::scrollMemoryToPc() {
+    const uint16_t pc = controller_->debugger().cpu().registers().PC;
+    const QModelIndex index = memory_model_->index(static_cast<int>(pc / MemoryModel::kBytesPerRow),
+                                                   static_cast<int>(pc % MemoryModel::kBytesPerRow));
+    memory_view_->scrollTo(index, QAbstractItemView::PositionAtTop);
+}
 
 void MainWindow::onDisassemblyDoubleClicked(int row, int /*column*/) {
     if (row < 0 || row >= static_cast<int>(row_addresses_.size())) {
